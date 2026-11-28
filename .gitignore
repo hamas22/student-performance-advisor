@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+*.egg-info/
+dist/
+build/
+
+# Data
+*.csv
+*.parquet
+*.pkl
+
+# Database
+chromadb_data/
+neo4j_data/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Env
+.env
+.env.local
+*.pyc
+
+# Notebooks
+.ipynb_checkpoints/
+
+# Model
+*.bin
+*.pt
+*.h5
+
+# Logs
+*.log
