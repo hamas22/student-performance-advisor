@@ -1,0 +1,510 @@
+{
+  "model_name": "Ensemble CatBoost 6 Long+CatBoost 8 [1.0, 1.0]",
+  "classes": [
+    "Distinction",
+    "Fail",
+    "Pass",
+    "Withdrawn"
+  ],
+  "accuracy": 0.8093770636143518,
+  "macro_f1": 0.5652489420214399,
+  "weighted_f1": 0.8018562705185643,
+  "balanced_accuracy": 0.5533800029843647,
+  "baseline_accuracy": 0.5441338322694255,
+  "classification_report": {
+    "Distinction": {
+      "precision": 0.6525612472160356,
+      "recall": 0.5086805555555556,
+      "f1-score": 0.5717073170731707,
+      "support": 576.0
+    },
+    "Fail": {
+      "precision": 0.8811292719167905,
+      "recall": 0.8156808803301238,
+      "f1-score": 0.8471428571428572,
+      "support": 1454.0
+    },
+    "Pass": {
+      "precision": 0.7998544395924309,
+      "recall": 0.88915857605178,
+      "f1-score": 0.8421455938697318,
+      "support": 2472.0
+    },
+    "Withdrawn": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1-score": 0.0,
+      "support": 41.0
+    },
+    "accuracy": 0.8093770636143518,
+    "macro avg": {
+      "precision": 0.5833862396813142,
+      "recall": 0.5533800029843647,
+      "f1-score": 0.5652489420214399,
+      "support": 4543.0
+    },
+    "weighted avg": {
+      "precision": 0.7999730166048732,
+      "recall": 0.8093770636143518,
+      "f1-score": 0.8018562705185643,
+      "support": 4543.0
+    }
+  },
+  "confusion_matrix": [
+    [
+      293,
+      7,
+      276,
+      0
+    ],
+    [
+      3,
+      1186,
+      265,
+      0
+    ],
+    [
+      153,
+      121,
+      2198,
+      0
+    ],
+    [
+      0,
+      32,
+      9,
+      0
+    ]
+  ],
+  "model_comparison": [
+    {
+      "model": "Random Forest",
+      "accuracy": 0.8079120879120879,
+      "macro_f1": 0.5652407495175586,
+      "weighted_f1": 0.7963595596918238,
+      "balanced_accuracy": 0.5492377299452292
+    },
+    {
+      "model": "HGB",
+      "accuracy": 0.8048351648351648,
+      "macro_f1": 0.5859457346810704,
+      "weighted_f1": 0.7968158915237049,
+      "balanced_accuracy": 0.5689726922278048
+    },
+    {
+      "model": "Balanced HGB",
+      "accuracy": 0.7852747252747253,
+      "macro_f1": 0.6163912521653976,
+      "weighted_f1": 0.7852522165236094,
+      "balanced_accuracy": 0.6177000269858838
+    },
+    {
+      "model": "Extra Trees",
+      "accuracy": 0.8054945054945055,
+      "macro_f1": 0.5839222941105269,
+      "weighted_f1": 0.7966848792516974,
+      "balanced_accuracy": 0.5647263918490681
+    },
+    {
+      "model": "CatBoost 4",
+      "accuracy": 0.8019780219780219,
+      "macro_f1": 0.563197917893504,
+      "weighted_f1": 0.7915556697700142,
+      "balanced_accuracy": 0.5510736491680343
+    },
+    {
+      "model": "CatBoost 6",
+      "accuracy": 0.8061538461538461,
+      "macro_f1": 0.5687612484745939,
+      "weighted_f1": 0.7963902488459256,
+      "balanced_accuracy": 0.5575085687270336
+    },
+    {
+      "model": "CatBoost 8",
+      "accuracy": 0.8103296703296703,
+      "macro_f1": 0.5732193775069634,
+      "weighted_f1": 0.8007119103634597,
+      "balanced_accuracy": 0.5618286847687779
+    },
+    {
+      "model": "CatBoost 6 Long",
+      "accuracy": 0.8105494505494506,
+      "macro_f1": 0.5721054871902099,
+      "weighted_f1": 0.8004095222056646,
+      "balanced_accuracy": 0.5597536887851537
+    },
+    {
+      "model": "Ensemble CatBoost 6 Long+CatBoost 8 [1.0, 1.0]",
+      "accuracy": 0.8125274725274725,
+      "macro_f1": 0.574270139342554,
+      "weighted_f1": 0.8026431579174803,
+      "balanced_accuracy": 0.5621677485774597
+    },
+    {
+      "model": "Ensemble CatBoost 6 Long+CatBoost 8 [2.0, 1.0]",
+      "accuracy": 0.810989010989011,
+      "macro_f1": 0.572508414897677,
+      "weighted_f1": 0.8010285283263741,
+      "balanced_accuracy": 0.5603898295594694
+    },
+    {
+      "model": "Ensemble CatBoost 6 Long+CatBoost 8+Random Forest [1.0, 1.0, 1.0]",
+      "accuracy": 0.8112087912087912,
+      "macro_f1": 0.5718389104219723,
+      "weighted_f1": 0.8008339372445648,
+      "balanced_accuracy": 0.5586299749901077
+    },
+    {
+      "model": "Ensemble CatBoost 6 Long+CatBoost 8+Random Forest [2.0, 1.0, 1.0]",
+      "accuracy": 0.8098901098901099,
+      "macro_f1": 0.5706324051081515,
+      "weighted_f1": 0.799558449325725,
+      "balanced_accuracy": 0.5577293357335964
+    }
+  ],
+  "selection_metric": "accuracy",
+  "feature_importance": {
+    "code_module": 0.0010000000000000009,
+    "highest_education": 0.01100000000000001,
+    "num_of_prev_attempts": 0.0005000000000000004,
+    "studied_credits": -0.003500000000000003,
+    "registration_lead_days": -0.0010000000000000009,
+    "registered_before_cutoff": 0.0,
+    "presentation_term": -0.0015000000000000013,
+    "module_presentation_length": 0.0025000000000000022,
+    "course_progress": 0.0,
+    "due_count": 0.0020000000000000018,
+    "assessment_count": 0.0,
+    "submitted_due": 0.0010000000000000009,
+    "late_submissions": -0.0005000000000000004,
+    "average_score": 0.008000000000000007,
+    "score_std": -0.0020000000000000018,
+    "weighted_average_score": 0.007500000000000007,
+    "due_weight": 0.0,
+    "submitted_weight": 0.0,
+    "mean_late_days": -0.0025000000000000022,
+    "max_late_days": -0.0025000000000000022,
+    "missing_weight": -0.0020000000000000018,
+    "weight_completion": 0.0005000000000000004,
+    "days_since_last_submission": 0.0010000000000000009,
+    "days_since_last_due": 0.0025000000000000022,
+    "assessment_slot_1_submitted": 0.0005000000000000004,
+    "assessment_slot_2_submitted": 0.0,
+    "assessment_slot_3_submitted": 0.0,
+    "assessment_slot_4_submitted": 0.0,
+    "assessment_slot_5_submitted": -0.0005000000000000004,
+    "assessment_slot_6_submitted": 0.0015000000000000013,
+    "assessment_slot_7_submitted": 0.0005000000000000004,
+    "assessment_slot_8_submitted": 0.0005000000000000004,
+    "assessment_slot_9_submitted": 0.0,
+    "assessment_slot_10_submitted": 0.0005000000000000004,
+    "assessment_slot_11_submitted": -0.0010000000000000009,
+    "assessment_slot_12_submitted": 0.0,
+    "assessment_slot_13_submitted": 0.0,
+    "min_score": 0.0010000000000000009,
+    "max_score": -0.003500000000000003,
+    "first_score": -0.0005000000000000004,
+    "latest_score": -0.0005000000000000004,
+    "low_score_count": 0.0015000000000000013,
+    "high_score_count": 0.0015000000000000013,
+    "score_trend": -0.0010000000000000009,
+    "earned_weighted_points": 0.016000000000000014,
+    "scored_due_weight": 0.0005000000000000004,
+    "score_against_due_weight": 0.0050000000000000044,
+    "assessment_slot_1_score": -0.0015000000000000013,
+    "assessment_slot_2_score": 0.0020000000000000018,
+    "assessment_slot_3_score": 0.0050000000000000044,
+    "assessment_slot_4_score": 0.0030000000000000027,
+    "assessment_slot_5_score": 0.005500000000000005,
+    "assessment_slot_6_score": -0.0005000000000000004,
+    "assessment_slot_7_score": 0.0015000000000000013,
+    "assessment_slot_8_score": -0.0025000000000000022,
+    "assessment_slot_9_score": 0.0,
+    "assessment_slot_10_score": 0.0015000000000000013,
+    "assessment_slot_11_score": -0.0005000000000000004,
+    "assessment_slot_12_score": 0.0,
+    "assessment_slot_13_score": 0.0,
+    "tma_score_mean": 0.003500000000000003,
+    "tma_score_min": -0.0005000000000000004,
+    "tma_score_count": -0.0005000000000000004,
+    "cma_score_mean": -0.0005000000000000004,
+    "cma_score_min": 0.0010000000000000009,
+    "cma_score_count": 0.0025000000000000022,
+    "vle_clicks": 0.004500000000000004,
+    "pre_course_clicks": -0.0025000000000000022,
+    "week_0_clicks": 0.0030000000000000027,
+    "week_1_clicks": 0.0050000000000000044,
+    "week_2_clicks": -0.003500000000000003,
+    "week_3_clicks": 0.0015000000000000013,
+    "active_days": 0.0015000000000000013,
+    "unique_materials": -0.0015000000000000013,
+    "activity_forumng_clicks": -0.003500000000000003,
+    "activity_quiz_clicks": 0.0005000000000000004,
+    "activity_oucontent_clicks": 0.0,
+    "activity_resource_clicks": 0.0005000000000000004,
+    "activity_subpage_clicks": 0.0010000000000000009,
+    "activity_homepage_clicks": 0.0030000000000000027,
+    "activity_url_clicks": -0.0015000000000000013,
+    "activity_other_clicks": 0.0,
+    "activity_forumng_share": -0.0025000000000000022,
+    "activity_quiz_share": -0.0015000000000000013,
+    "activity_oucontent_share": 0.0005000000000000004,
+    "activity_resource_share": -0.0010000000000000009,
+    "activity_subpage_share": -0.0020000000000000018,
+    "activity_homepage_share": 0.0020000000000000018,
+    "activity_url_share": -0.0015000000000000013,
+    "activity_other_share": 0.0,
+    "missed_assessments": 0.0005000000000000004,
+    "submission_rate": 0.0,
+    "days_since_last_activity": 0.0025000000000000022,
+    "activity_rate": 0.0010000000000000009,
+    "clicks_per_active_day": -0.0015000000000000013,
+    "activity_trend": -0.007000000000000006,
+    "recent_28_clicks": -0.0025000000000000022,
+    "recent_activity_share": -0.005500000000000005,
+    "late_submission_rate": -0.003500000000000003
+  },
+  "features": [
+    "code_module",
+    "highest_education",
+    "num_of_prev_attempts",
+    "studied_credits",
+    "registration_lead_days",
+    "registered_before_cutoff",
+    "presentation_term",
+    "module_presentation_length",
+    "course_progress",
+    "due_count",
+    "assessment_count",
+    "submitted_due",
+    "late_submissions",
+    "average_score",
+    "score_std",
+    "weighted_average_score",
+    "due_weight",
+    "submitted_weight",
+    "mean_late_days",
+    "max_late_days",
+    "missing_weight",
+    "weight_completion",
+    "days_since_last_submission",
+    "days_since_last_due",
+    "assessment_slot_1_submitted",
+    "assessment_slot_2_submitted",
+    "assessment_slot_3_submitted",
+    "assessment_slot_4_submitted",
+    "assessment_slot_5_submitted",
+    "assessment_slot_6_submitted",
+    "assessment_slot_7_submitted",
+    "assessment_slot_8_submitted",
+    "assessment_slot_9_submitted",
+    "assessment_slot_10_submitted",
+    "assessment_slot_11_submitted",
+    "assessment_slot_12_submitted",
+    "assessment_slot_13_submitted",
+    "min_score",
+    "max_score",
+    "first_score",
+    "latest_score",
+    "low_score_count",
+    "high_score_count",
+    "score_trend",
+    "earned_weighted_points",
+    "scored_due_weight",
+    "score_against_due_weight",
+    "assessment_slot_1_score",
+    "assessment_slot_2_score",
+    "assessment_slot_3_score",
+    "assessment_slot_4_score",
+    "assessment_slot_5_score",
+    "assessment_slot_6_score",
+    "assessment_slot_7_score",
+    "assessment_slot_8_score",
+    "assessment_slot_9_score",
+    "assessment_slot_10_score",
+    "assessment_slot_11_score",
+    "assessment_slot_12_score",
+    "assessment_slot_13_score",
+    "tma_score_mean",
+    "tma_score_min",
+    "tma_score_count",
+    "cma_score_mean",
+    "cma_score_min",
+    "cma_score_count",
+    "vle_clicks",
+    "pre_course_clicks",
+    "week_0_clicks",
+    "week_1_clicks",
+    "week_2_clicks",
+    "week_3_clicks",
+    "active_days",
+    "unique_materials",
+    "activity_forumng_clicks",
+    "activity_quiz_clicks",
+    "activity_oucontent_clicks",
+    "activity_resource_clicks",
+    "activity_subpage_clicks",
+    "activity_homepage_clicks",
+    "activity_url_clicks",
+    "activity_other_clicks",
+    "activity_forumng_share",
+    "activity_quiz_share",
+    "activity_oucontent_share",
+    "activity_resource_share",
+    "activity_subpage_share",
+    "activity_homepage_share",
+    "activity_url_share",
+    "activity_other_share",
+    "missed_assessments",
+    "submission_rate",
+    "days_since_last_activity",
+    "activity_rate",
+    "clicks_per_active_day",
+    "activity_trend",
+    "recent_28_clicks",
+    "recent_activity_share",
+    "late_submission_rate"
+  ],
+  "cutoff_day": 224,
+  "score_proxy_enabled": true,
+  "training_rows": 18158,
+  "validation_rows": 4550,
+  "testing_rows": 4543,
+  "split_strategy": "student_grouped_holdout",
+  "risk_model": {
+    "model_name": "CatBoost 8",
+    "classes": [
+      "At Risk",
+      "Not At Risk"
+    ],
+    "accuracy": 0.9066696015848559,
+    "macro_f1": 0.8913686488203357,
+    "weighted_f1": 0.9053055283765233,
+    "balanced_accuracy": 0.881369218479797,
+    "baseline_accuracy": 0.6709222980409421,
+    "classification_report": {
+      "At Risk": {
+        "precision": 0.8987341772151899,
+        "recall": 0.8073578595317725,
+        "f1-score": 0.8505990133897111,
+        "support": 1495.0
+      },
+      "Not At Risk": {
+        "precision": 0.91,
+        "recall": 0.9553805774278216,
+        "f1-score": 0.9321382842509603,
+        "support": 3048.0
+      },
+      "accuracy": 0.9066696015848559,
+      "macro avg": {
+        "precision": 0.904367088607595,
+        "recall": 0.881369218479797,
+        "f1-score": 0.8913686488203357,
+        "support": 4543.0
+      },
+      "weighted avg": {
+        "precision": 0.9062926689272968,
+        "recall": 0.9066696015848559,
+        "f1-score": 0.9053055283765233,
+        "support": 4543.0
+      }
+    },
+    "confusion_matrix": [
+      [
+        1207,
+        288
+      ],
+      [
+        136,
+        2912
+      ]
+    ],
+    "model_comparison": [
+      {
+        "model": "Random Forest",
+        "accuracy": 0.916043956043956,
+        "macro_f1": 0.8981305630816862,
+        "weighted_f1": 0.9142413504628472,
+        "balanced_accuracy": 0.8835685232959587
+      },
+      {
+        "model": "HGB",
+        "accuracy": 0.9131868131868132,
+        "macro_f1": 0.8952456840609831,
+        "weighted_f1": 0.9115956456010385,
+        "balanced_accuracy": 0.882653434730027
+      },
+      {
+        "model": "Balanced HGB",
+        "accuracy": 0.9057142857142857,
+        "macro_f1": 0.889758574695477,
+        "weighted_f1": 0.9055760213207086,
+        "balanced_accuracy": 0.8886300611718405
+      },
+      {
+        "model": "Extra Trees",
+        "accuracy": 0.9136263736263737,
+        "macro_f1": 0.8952205782178692,
+        "weighted_f1": 0.9117828985749713,
+        "balanced_accuracy": 0.8808466838654512
+      },
+      {
+        "model": "CatBoost 4",
+        "accuracy": 0.9140659340659341,
+        "macro_f1": 0.8965329990844096,
+        "weighted_f1": 0.9125962753408409,
+        "balanced_accuracy": 0.8846446674494944
+      },
+      {
+        "model": "CatBoost 6",
+        "accuracy": 0.9134065934065934,
+        "macro_f1": 0.8958975976600971,
+        "weighted_f1": 0.9119991178642706,
+        "balanced_accuracy": 0.8845524265220486
+      },
+      {
+        "model": "CatBoost 8",
+        "accuracy": 0.9182417582417582,
+        "macro_f1": 0.9014101735194926,
+        "weighted_f1": 0.9167734710638583,
+        "balanced_accuracy": 0.8888365051523146
+      },
+      {
+        "model": "CatBoost 6 Long",
+        "accuracy": 0.9158241758241759,
+        "macro_f1": 0.8986057674824539,
+        "weighted_f1": 0.9143640547967977,
+        "balanced_accuracy": 0.8865011991320568
+      },
+      {
+        "model": "Ensemble CatBoost 8+Random Forest [1.0, 1.0]",
+        "accuracy": 0.9173626373626373,
+        "macro_f1": 0.9002187395599452,
+        "weighted_f1": 0.9158173231386408,
+        "balanced_accuracy": 0.8872318058430968
+      },
+      {
+        "model": "Ensemble CatBoost 8+Random Forest [2.0, 1.0]",
+        "accuracy": 0.918021978021978,
+        "macro_f1": 0.9010801016575867,
+        "weighted_f1": 0.9165194324283225,
+        "balanced_accuracy": 0.8882903802961666
+      },
+      {
+        "model": "Ensemble CatBoost 8+Random Forest+CatBoost 6 Long [1.0, 1.0, 1.0]",
+        "accuracy": 0.9167032967032968,
+        "macro_f1": 0.8993117088667646,
+        "weighted_f1": 0.9150938160732635,
+        "balanced_accuracy": 0.885979964684902
+      },
+      {
+        "model": "Ensemble CatBoost 8+Random Forest+CatBoost 6 Long [2.0, 1.0, 1.0]",
+        "accuracy": 0.916923076923077,
+        "macro_f1": 0.8996438081647543,
+        "weighted_f1": 0.9153489062522975,
+        "balanced_accuracy": 0.8865260895410502
+      }
+    ],
+    "selection_metric": "accuracy"
+  }
+}

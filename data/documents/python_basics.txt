@@ -1,0 +1,38 @@
+Python Programming Basics
+
+Python is a high-level programming language used in software development, data science, artificial intelligence, and automation.
+
+Variables:
+Variables store data values.
+
+Example:
+name = "Student"
+age = 20
+grade = 85
+
+Data Types:
+- int: Integer numbers.
+- float: Decimal numbers.
+- str: Text.
+- bool: True or False.
+- list: Ordered collection.
+- dict: Key-value collection.
+
+Conditional Statements:
+if, elif, and else are used to make decisions.
+
+Example:
+grade = 85
+
+if grade >= 50:
+    print("Pass")
+else:
+    print("Fail")
+
+Loops:
+Python supports for loops and while loops.
+
+Functions:
+Functions organize reusable code.
+
+Python is useful for machine learning because it provides libraries such as NumPy, Pandas, and Scikit-learn.

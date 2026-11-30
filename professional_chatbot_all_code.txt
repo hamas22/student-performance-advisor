@@ -1,0 +1,798 @@
+================ app.py ================
+
+
+from flask import Flask, request, jsonify, redirect
+from dotenv import load_dotenv
+from pathlib import Path
+load_dotenv(Path(__file__).resolve().parent / ".env")
+
+from agent import execute_question, classify_question
+from predict import predict_student
+from rag import ingest_documents
+from graph import KnowledgeGraph
+
+
+app = Flask(__name__)
+
+
+@app.route("/", methods=["GET"])
+def home():
+    if request.accept_mimetypes.best_match(["application/json", "text/html"]) == "text/html":
+        return redirect("/gui")
+
+    return jsonify({
+        "name": "Student Performance Advisor",
+        "status": "running",
+        "version": "1.0",
+        "endpoints": [
+            "/health",
+            "/chat",
+            "/predict",
+            "/rag/ingest",
+            "/graph/init"
+        ]
+    })
+
+
+@app.route("/health", methods=["GET"])
+def health():
+
+    return jsonify({
+        "status": "healthy",
+        "application": "Student Performance Advisor"
+    })
+
+
+@app.route("/chat", methods=["POST"])
+def chat():
+    from student_chat import handle_chat
+    body = request.get_json(silent=True) or {}
+    if not isinstance(body, dict):
+        return jsonify(error="Invalid request."), 400
+    result, status = handle_chat(body)
+    return jsonify(result), status
+
+
+@app.route("/predict", methods=["POST"])
+def predict():
+
+    body = request.get_json(silent=True) or {}
+
+    student_id = body.get("student_id")
+
+    if student_id is None:
+        return jsonify({
+            "error": "student_id is required."
+        }), 400
+
+    try:
+
+        result = predict_student(
+            student_id=student_id,
+            code_module=body.get("module"),
+            code_presentation=body.get("presentation")
+        )
+
+        return jsonify(result), 200
+
+    except FileNotFoundError as error:
+
+        return jsonify({
+            "error": str(error)
+        }), 503
+
+    except ValueError as error:
+
+        return jsonify({
+            "error": str(error)
+        }), 404
+
+    except Exception:
+
+        app.logger.exception("Prediction failed")
+
+        return jsonify({
+            "error": "Prediction service failed."
+        }), 500
+
+
+@app.route("/rag/ingest", methods=["POST"])
+def rag_ingest():
+
+    try:
+
+        result = ingest_documents()
+
+        return jsonify(result), 200
+
+    except Exception as error:
+
+        app.logger.exception("RAG ingestion failed")
+
+        return jsonify({
+            "error": str(error)
+        }), 503
+
+
+@app.route("/graph/init", methods=["POST"])
+def graph_init():
+
+    graph = KnowledgeGraph()
+
+    try:
+
+        result = graph.initialize()
+
+        return jsonify(result), 200
+
+    except RuntimeError as error:
+
+        return jsonify({
+            "error": str(error),
+            "status": "neo4j_unavailable"
+        }), 503
+
+    finally:
+        graph.close()
+
+
+from student_chat import register_profile_routes
+from gui import register_gui, initialize_services
+
+register_profile_routes(app)
+register_gui(app)
+
+
+if __name__ == "__main__":
+
+    from dotenv import load_dotenv
+    import os
+
+    load_dotenv()
+
+    host = os.getenv("FLASK_HOST", "127.0.0.1")
+    port = int(os.getenv("FLASK_PORT", "5001"))
+
+    initialize_services(app)
+    app.run(
+        host=host,
+        port=port,
+        debug=False
+    )
+
+
+================ gui.py ================
+
+"""Student-facing browser chat. Run: ./.venv/bin/python gui.py"""
+import os
+from pathlib import Path
+from flask import render_template_string
+from dotenv import load_dotenv
+
+BASE = Path(__file__).resolve().parent
+
+PAGE = r'''<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Student Performance Advisor</title>
+<style>
+:root{color-scheme:light;--navy:#142b4a;--blue:#245dcc;--ink:#192a43;--muted:#64748b;--line:#e1e7f0;--bg:#f5f7fb}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}button,input,textarea,select{font:inherit}button{cursor:pointer}button:disabled{opacity:.48;cursor:default}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #83b4ff;outline-offset:2px}header{background:white;border-bottom:1px solid var(--line)}.top{max-width:1080px;margin:auto;padding:19px 26px;display:flex;align-items:center;gap:14px}.brand-icon{width:44px;height:44px;display:grid;place-items:center;background:var(--navy);color:white;border-radius:13px;flex-shrink:0}.brand-icon svg{width:26px}h1{font-size:19px;letter-spacing:-.035em;margin:0;color:var(--navy)}.subtitle{font-size:12px;color:var(--muted);margin:2px 0}.header-actions{margin-left:auto;display:flex;gap:8px;align-items:center}.secondary,.linkbtn{border:1px solid var(--line);background:white;color:var(--navy);padding:9px 13px;border-radius:9px;font-size:13px;font-weight:600}.linkbtn{border:0}.primary{background:var(--blue);border:1px solid var(--blue);color:white;padding:11px 17px;border-radius:10px;font-weight:650}.primary:hover{background:#1e50b4}.secondary:hover,.linkbtn:hover{background:#f2f6fc}main{max-width:920px;margin:0 auto;padding:28px 24px 0;display:flex;flex-direction:column;height:calc(100dvh - 83px);min-height:450px}.conversation{flex:1;overflow:auto;padding:10px 4px 20px;scroll-behavior:smooth;display:flex;flex-direction:column;gap:23px}.welcome{margin:6vh auto 0;max-width:590px;text-align:center;padding:24px 15px}.welcome .brand-icon{margin:auto;width:58px;height:58px;border-radius:18px}.welcome h2{font-size:clamp(24px,4vw,34px);line-height:1.2;letter-spacing:-.045em;margin:20px 0 12px;color:var(--navy)}.welcome p{color:var(--muted);margin:0;font-size:15px}.msg{display:flex;gap:12px;align-items:flex-start;max-width:100%}.msg.user{justify-content:flex-end}.avatar{background:#e5edfc;border-radius:10px;color:var(--blue);font-size:12px;font-weight:700;display:grid;place-items:center;width:34px;height:34px;flex:none}.bubble{white-space:pre-wrap;overflow-wrap:anywhere;max-width:min(740px,100%);border:1px solid var(--line);background:white;border-radius:4px 16px 16px 16px;padding:14px 17px}.user .bubble{background:#e7efff;border-color:#e7efff;border-radius:16px 4px 16px 16px;max-width:82%}.label{font-size:11px;color:var(--muted);font-weight:600;margin-bottom:5px}.msg .content{min-width:0;max-width:calc(100% - 46px)}.formcard{margin-left:46px;border:1px solid #d7e1f0;background:white;border-radius:16px;padding:22px;box-shadow:0 8px 26px #18335408}.formcard h3{margin:0 0 6px;font-size:19px;letter-spacing:-.025em}.formcard p{margin:0 0 18px;color:var(--muted);font-size:13px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:14px 18px}.field label{display:block;font-weight:600;font-size:13px;margin-bottom:6px}.field small{display:block;color:var(--muted);font-size:11px;margin:4px 0}.field input,.field select{width:100%;background:white;border:1px solid #cbd5e1;border-radius:8px;padding:10px;color:var(--ink)}.field [aria-invalid=true]{border-color:#be3943}.error{font-size:12px;color:#a21d30;min-height:0;display:block}.form-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:20px}.form-message{color:#a21d30;font-size:13px;margin-top:8px}.composer-area{background:var(--bg);padding:12px 0 19px}.composer{display:flex;align-items:end;gap:10px;background:white;border:1px solid #cbd8eb;border-radius:17px;padding:10px;box-shadow:0 5px 24px #2342660b}.composer textarea{flex:1;min-width:0;min-height:44px;max-height:125px;resize:vertical;padding:11px 9px;border:0;background:white;color:var(--ink);outline:none}.composer button{display:flex;align-items:center;gap:7px;min-height:44px}.foot{text-align:center;font-size:11px;color:var(--muted);padding-top:9px}.profile{font-size:12px;color:#42526a;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.profile[hidden]{display:none}.typing{display:flex;gap:5px;align-items:center;padding:10px}.typing i{width:7px;height:7px;background:#8ea9d1;border-radius:50%;animation:pulse 1.2s infinite alternate}.typing i:nth-child(2){animation-delay:.18s}.typing i:nth-child(3){animation-delay:.36s}@keyframes pulse{to{opacity:.25;transform:translateY(-3px)}}.result{white-space:normal;min-width:min(390px,100%)}.resultgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:10px 0 15px}.metric{background:#f3f6fc;border-radius:10px;padding:13px}.metric span{font-size:11px;display:block;color:var(--muted)}.metric strong{display:block;font-size:22px;color:var(--navy);line-height:1.4}.result p{white-space:pre-wrap;margin:7px 0}.result ul{padding-left:19px;margin:6px 0}.result li{margin:5px 0}.note{font-size:12px;color:var(--muted)}.sources{border-top:1px solid var(--line);margin-top:12px;padding-top:8px;font-size:12px;color:#526987}.tag{display:inline-block;margin:4px 6px 0 0;padding:4px 9px;background:#edf2fa;border-radius:6px}dialog{border:1px solid var(--line);border-radius:16px;width:min(490px,calc(100% - 30px));padding:24px;box-shadow:0 15px 80px #10244130}dialog::backdrop{background:#10244166}dialog h2{margin:0 0 8px;font-size:20px}dialog p{font-size:13px;color:var(--muted)}.hidden{display:none!important}@media(max-width:650px){.top{padding:13px;gap:9px;flex-wrap:wrap}.brand-icon{width:37px;height:37px}h1{font-size:16px}.header-actions{gap:4px}.secondary,.linkbtn{font-size:12px;padding:7px}.profile{max-width:130px}.subtitle{display:none}main{padding:12px 12px 0;height:calc(100dvh - 69px)}.welcome{margin:5vh auto 0}.fields,.resultgrid{grid-template-columns:1fr}.formcard{margin-left:0;padding:16px}.conversation{gap:15px}.bubble{padding:12px}.composer-area{padding-bottom:9px}.msg{gap:8px}.msg .content{max-width:calc(100% - 42px)}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;animation:none!important}}
+</style></head><body>
+<header><div class="top"><div class="brand-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m2 10 10-5 10 5-10 5-10-5Z"/><path d="M6 12v5c4 3 8 3 12 0v-5M22 10v6"/></svg></div><div><h1>Student Performance Advisor</h1><p class="subtitle">Your intelligent academic assistant</p></div><div class="header-actions"><span id="profile" class="profile" hidden></span><button class="secondary" id="load">Load Existing Student</button><button class="linkbtn" id="clear">Clear chat</button></div></div></header>
+<main><section id="conversation" class="conversation" role="log" aria-live="polite" aria-label="Chat conversation"></section><div class="composer-area"><form id="composer" class="composer"><textarea id="question" aria-label="Your question" placeholder="Ask anything about your studies…" rows="1" maxlength="2000" required></textarea><button class="primary" id="send" type="submit">Send <span aria-hidden="true">↑</span></button></form><div class="foot">Academic guidance · Predictions are estimates, not guaranteed outcomes.</div></div></main>
+<dialog id="load-dialog"><form id="load-form"><h2>Load existing student</h2><p>Use a saved SPA profile ID or a historical OULAD student ID for this local demonstration.</p><div class="field"><label for="student-id">Student ID</label><input id="student-id" name="student_id" required placeholder="Enter your student ID" autocomplete="off"></div><div class="field hidden" id="enrollment-field"><label for="enrollment">Course enrollment</label><select id="enrollment"></select></div><p id="load-error" class="error" role="alert"></p><div class="form-actions"><button class="primary" type="submit">Load profile</button><button class="secondary" type="button" id="forget-profile" hidden>Unload profile</button><button class="secondary" type="button" id="close-dialog">Cancel</button></div></form></dialog>
+<script>
+const $=id=>document.getElementById(id), chat=$('conversation');
+let profile=null,busy=false,pending=null,formCard=null,options=[];
+function node(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
+function scroll(){chat.scrollTop=chat.scrollHeight;}
+function welcome(){chat.replaceChildren();const w=node('div','welcome');const icon=node('div','brand-icon','✦');w.append(icon,node('h2','','How can I help you today?'),node('p','','Hello! I am your Student Performance Advisor. Ask me about academic performance, study materials, course prerequisites, or ways to improve.'));chat.append(w);}
+function add(text,role='bot'){const w=chat.querySelector('.welcome');if(w)w.remove();const row=node('article','msg '+role), content=node('div','content'), bubble=node('div','bubble');if(role==='bot')row.append(node('div','avatar','SA'));content.append(node('div','label',role==='user'?'You':'Student Advisor'),bubble);if(text!==undefined)bubble.textContent=text;row.append(content);chat.append(row);scroll();return bubble;}
+function updateProfile(p){profile=p;$('profile').hidden=!p;$('profile').textContent=p?('Profile loaded · '+(p.course||p.module||'')):'';$('load').textContent=p?'Switch student':'Load Existing Student';}
+async function api(path,body){const r=await fetch(path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});let data;try{data=await r.json();}catch{throw Error('The service is currently unavailable.');}return {ok:r.ok,status:r.status,data};}
+function lock(value){busy=value;$('send').disabled=value;$('clear').disabled=value;$('load').disabled=value;}
+function pct(x){return typeof x==='number'? (100*x).toFixed(1)+'%':'Not available';}
+const labels={average_score:'Average assessment score',attendance_percentage:'Attendance',study_hours_per_week:'Weekly study hours',submitted_assignments:'Submitted assignments',missed_assignments:'Missed assignments',total_clicks:'Total platform clicks',active_days:'Active days',assessment_count:'Assessments submitted',code_module:'Module',code_presentation:'Presentation',cutoff_day:'Prediction day',vle_clicks:'Platform clicks',note:'Note'};
+function formatRecords(a){const rows=Array.isArray(a)?a:[a];return rows.map(r=>Object.entries(r).filter(([k,v])=>labels[k]&&v!==null&&v!==undefined).map(([k,v])=>`${labels[k]}: ${v}${['average_score','attendance_percentage'].includes(k)?'%':''}`).join('\n')).filter(Boolean).join('\n\n')||'No matching academic records were found.';}
+function render(data){let a=data.answer,b=add();if(a&&typeof a==='object'&&!Array.isArray(a)&&a.predicted_result){b.classList.add('result');b.append(node('strong','','Your academic outlook'));const grid=node('div','resultgrid');for(const [name,val] of [['Predicted result',a.predicted_result],['Risk level',a.risk_level],['Model confidence',pct(a.confidence)],['Risk probability',pct(a.risk_probability)]]){const m=node('div','metric');m.append(node('span','',name),node('strong','',val||'Not available'));grid.append(m);}b.append(grid,node('p','note',`Day ${a.cutoff_day ?? '—'} · This is an ML-based estimate, not a guaranteed result. Model probabilities may be uncalibrated.`));if(a.note)b.append(node('p','note',a.note));if(data.recommendations?.length){b.append(node('strong','','Recommended actions'));const u=node('ul');data.recommendations.forEach(x=>u.append(node('li','',x)));b.append(u);}if(data.study_materials)b.append(node('p','',data.study_materials));}
+else if(a&&typeof a==='object'&&!Array.isArray(a)&&('prerequisites' in a||'related_courses' in a)){const items=a.prerequisites?a.prerequisites.map(x=>x.prerequisite):a.related_courses;b.textContent=(a.prerequisites?'Prerequisites for ':'Related courses for ')+a.course+':\n'+(items.length?items.map(x=>'• '+x).join('\n'):'No relationships are recorded for this course.');}
+else if(a&&typeof a==='object')b.textContent=formatRecords(a);else b.textContent=typeof a==='string'?a:'No answer was returned.';
+if(data.sources?.length){const s=node('div','sources','Sources');data.sources.forEach(x=>s.append(node('span','tag',x)));b.append(s);}scroll();}
+function removeForm(){if(formCard)formCard.remove();formCard=null;}
+const schema=[['full_name','Full name','text',null,null,false,'Optional; used only for your profile.'],['course','Course module','select',null,null,true,'Choose your actual OULAD module code.'],['average_score','Average assessment score (%)','number',0,100,true,'Mean of graded non-exam assessments submitted by the prediction day.'],['attendance_percentage','Attendance (%)','number',0,100,false,'Optional; used for advice, not ML.'],['study_hours_per_week','Study hours per week','number',0,168,false,'Optional; used for advice, not ML.'],['submitted_assignments','Submitted assignments','number',0,1000,true,'Total non-exam submissions by the prediction day.'],['missed_assignments','Missed assignments','number',0,1000,true,'Due non-exam assessments not submitted by that day.'],['platform_activity','Learning platform activity','number',0,10000000,true,'Total clicks from course start through the prediction day.'],['previous_attempts','Previous course attempts','number',0,100,true,'Whole number of earlier attempts.']];
+function showForm(modules,cutoff){removeForm();formCard=node('form','formcard');formCard.noValidate=true;formCard.append(node('h3','','Your academic profile'),node('p','',`Please enter your actual data as of day ${cutoff} of your course. Fields marked * are required. This form uses a separate model trained on the matching fields.`));const fields=node('div','fields');for(const [key,label,type,min,max,required,hint] of schema){const f=node('div','field'),l=node('label','',label+(required?' *':''));l.htmlFor='field-'+key;const input=node(type==='select'?'select':'input');input.id=l.htmlFor;input.name=key;input.required=required;if(type==='select'){const o=node('option','','Select your module');o.value='';input.append(o);modules.forEach(m=>{const o=node('option','',m);o.value=m;input.append(o);});}else{input.type=type;if(type==='number'){input.min=min;input.max=max;input.step=['average_score','attendance_percentage','study_hours_per_week'].includes(key)?'any':'1';input.placeholder='0';}else{input.maxLength=100;input.placeholder='Optional';}}const e=node('span','error');e.id='error-'+key;input.setAttribute('aria-describedby',e.id);f.append(l,input,node('small','',hint),e);fields.append(f);}formCard.append(fields);const actions=node('div','form-actions'),save=node('button','primary','Save My Data and Predict'),cancel=node('button','secondary','Cancel'),load=node('button','secondary','Load Existing Student');save.type='submit';cancel.type=load.type='button';actions.append(save,cancel,load);const error=node('div','form-message');error.setAttribute('role','alert');formCard.append(actions,error);chat.append(formCard);scroll();
+ cancel.onclick=()=>{removeForm();pending=null;add('No problem. You can keep asking general study questions.');$('question').focus();};load.onclick=()=>openLoad();formCard.onsubmit=async e=>{e.preventDefault();if(busy)return;const card=formCard,body=Object.fromEntries(new FormData(card));body.cutoff_day=cutoff;let invalid=false;for(const [key,label,type,min,max,req] of schema){const el=card.elements[key],val=body[key],out=card.querySelector('#error-'+key);let msg='';if(req&&!val)msg='Please complete this field.';else if(type==='number'&&val!==''&&(!el.validity.valid||!Number.isFinite(Number(val))))msg=`Enter a valid number between ${min} and ${max}.`;out.textContent=msg;el.setAttribute('aria-invalid',Boolean(msg));invalid||=Boolean(msg);}if(invalid)return;lock(true);save.disabled=cancel.disabled=load.disabled=true;error.textContent='';try{const r=await api('/student/profile',body);if(!r.ok){for(const [k,msg] of Object.entries(r.data.errors||{})){const el=card.elements[k];if(el){card.querySelector('#error-'+k).textContent=msg;el.setAttribute('aria-invalid','true');}}error.textContent=r.data.error||'Please check the highlighted fields.';return;}updateProfile(r.data.profile_context);removeForm();add('Your profile has been saved. Keep this private ID to load your profile later:\n'+profile.student_id);const q=pending||'Predict my academic performance';pending=null;lock(false);await send(q,false);}catch(e){error.textContent=e.message;}finally{lock(false);save.disabled=cancel.disabled=load.disabled=false;}};}
+async function send(q,showUser=true){q=q.trim();if(!q||busy)return;if(showUser){if(formCard){removeForm();pending=null;}add(q,'user');$('question').value='';}lock(true);const loading=add();const dots=node('div','typing');dots.setAttribute('aria-label','Thinking');for(let i=0;i<3;i++)dots.append(node('i'));loading.append(dots);try{const r=await api('/chat',{question:q,...(profile?{student_id:profile.student_id,module:profile.module||null,presentation:profile.presentation||null}:{})});loading.closest('.msg').remove();if(!r.ok){add(r.data.error||'The service is currently unavailable.');return;}if(r.data.needs_profile){pending=q;add(r.data.answer);showForm(r.data.modules,r.data.cutoff_day);}else render(r.data);}catch(e){loading.closest('.msg')?.remove();add('Could not connect to the advisor. Please try again.');}finally{lock(false);$('question').focus();scroll();}}
+function openLoad(){$('forget-profile').hidden=!profile;$('load-error').textContent='';$('enrollment-field').classList.add('hidden');options=[];$('load-form').reset();$('load-dialog').showModal();}
+$('forget-profile').onclick=async()=>{try{const r=await api('/student/session/clear',{});if(r.ok){updateProfile(null);$('load-dialog').close();add('Student profile unloaded.');}}catch{ $('load-error').textContent='Could not unload profile.';}};
+$('load').onclick=openLoad;$('close-dialog').onclick=()=>$('load-dialog').close();$('student-id').oninput=()=>{$('enrollment-field').classList.add('hidden');options=[];};
+$('load-form').onsubmit=async e=>{e.preventDefault();const submit=e.target.querySelector('button[type=submit]');submit.disabled=true;$('load-error').textContent='';try{const chosen=options[Number($('enrollment').value)],body={student_id:$('student-id').value.trim()};if(chosen){body.module=chosen.code_module;body.presentation=chosen.code_presentation;}const r=await api('/student/load',body);if(r.status===409){options=r.data.enrollments;$('enrollment').replaceChildren();options.forEach((x,i)=>{const o=node('option','',x.code_module+' / '+x.code_presentation);o.value=i;$('enrollment').append(o);});$('enrollment-field').classList.remove('hidden');$('load-error').textContent='Choose your course enrollment, then load again.';return;}if(!r.ok){$('load-error').textContent=r.data.error;return;}updateProfile(r.data.profile_context);$('load-dialog').close();removeForm();add('Your student profile is loaded.');const q=pending;pending=null;if(q)await send(q,false);}catch(e){$('load-error').textContent=e.message;}finally{submit.disabled=false;}};
+$('composer').onsubmit=e=>{e.preventDefault();send($('question').value);};$('question').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('composer').requestSubmit();}};
+$('clear').onclick=async()=>{if(busy)return;pending=null;formCard=null;welcome();$('question').focus();};
+// A clear-chat action preserves the loaded student; switch can forget it.
+$('profile').title='The loaded student is reused in this browser session.';
+welcome();api('/student/session').then(r=>{if(r.ok)updateProfile(r.data.profile_context);}).catch(()=>{});
+</script></body></html>'''
+
+
+def register_gui(app):
+    @app.get('/gui')
+    def gui():
+        return render_template_string(PAGE)
+
+
+def initialize_services(app):
+    """Prepare missing indexes on startup. Log failures without blocking use of other services."""
+    try:
+        from rag import get_collection, ingest_documents
+        if get_collection().count() == 0:
+            ingest_documents()
+    except Exception:
+        app.logger.warning('Study material service is unavailable at startup.', exc_info=True)
+    graph = None
+    try:
+        from graph import KnowledgeGraph
+        graph = KnowledgeGraph()
+        graph.initialize()
+    except Exception:
+        app.logger.warning('Course relationship service is unavailable at startup.', exc_info=True)
+    finally:
+        if graph:
+            graph.close()
+
+
+if __name__ == '__main__':
+    load_dotenv(BASE / '.env')
+    from app import app
+    initialize_services(app)
+    port = int(os.getenv('FLASK_PORT', '5001'))
+    print(f'Open the chatbot: http://127.0.0.1:{port}/gui', flush=True)
+    app.run(host='127.0.0.1', port=port, debug=False)
+
+
+================ student_chat.py ================
+
+"""Chat orchestration; preserves existing agent and prediction services."""
+import re
+import secrets
+import os
+from flask import jsonify, request, session
+import pandas as pd
+import agent
+import student_profiles as profiles
+from database import select_student
+
+WELCOME = 'Hello! I am your Student Performance Advisor. You can ask me about your academic performance, study materials, course prerequisites, and ways to improve.'
+NEED_PROFILE = 'To answer this personal academic question, I need some information about your academic performance.'
+UNKNOWN = 'I can help with academic performance, study materials, course prerequisites, and student analytics.'
+
+
+def intent(question):
+    text = question.lower()
+    if re.search(r'\b(weather|lottery|celebrity gossip|football scores)\b', text):
+        return 'unknown'
+    if re.search(r'\b(prerequisites?|related courses?|depends on|course relationships?)\b', text):
+        return 'neo4j'
+    personal = bool(re.search(r'\b(my|me|i|mine)\b', text))
+    academic = bool(re.search(r'\b(performance|risk|grades?|scores?|assessment|assignments?|attendance|activity|clicks|courses|study hours|pass|fail|improve)\b', text))
+    if (personal and academic) or re.search(r'\b(predict|prediction)\b.*\b(performance|risk|grades?|result|outcome)\b',text) or re.search(r'\b(assessment history|average score|student activity)\b',text):
+        if re.search(r'\b(history|average|attendance|activity|clicks|study hours|assignments|list my courses)\b',text) and not re.search(r'\b(predict|risk|improve|why|recommend)\b',text):
+            return 'database'
+        return 'ml'
+    if re.search(r'\b(explain|what is|what are|how to learn|study materials?|resources?|tutorial|teach me|define|tell me about|learn|study)\b',text):
+        return 'rag'
+    return 'unknown'
+
+
+def rag_answer(question):
+    result = agent.search_documents(question)
+    chunks = result.get('retrieved_chunks')
+    # Cosine-distance threshold is a heuristic, not a proof of relevance.
+    if chunks is not None:
+        matched = [c for c in chunks if c.get('distance',1) <= .65]
+        return {'answer': '\n\n'.join(c['content'] for c in matched) or 'I could not find reliable information about this topic in the available study materials.',
+                'sources': list(dict.fromkeys(c['source'] for c in matched)), 'route':'RAG Search'}
+    return {'answer': result.get('answer') or 'I could not find reliable information about this topic in the available study materials.',
+            'sources': result.get('sources',[]), 'route':'RAG Search'}
+
+
+def profile_context():
+    ref = session.get('student_profile')
+    if not ref:
+        return None
+    if ref['kind'] == 'new':
+        p = profiles.load_profile(ref['student_id'])
+        if not p:
+            session.pop('student_profile', None)
+            return None
+        return {**ref, 'course':p['course'], 'full_name':p['full_name'], 'cutoff_day':p['cutoff_day']}
+    return ref
+
+
+def handle_chat(body):
+    q = body.get('question')
+    if not isinstance(q,str) or not q.strip():
+        return {'error':'Please enter a question.'},400
+    q=q.strip()
+    if len(q)>2000:
+        return {'error':'Please keep your question under 2,000 characters.'},400
+    route=intent(q)
+    try:
+        if route=='rag':
+            return rag_answer(q),200
+        if route=='neo4j':
+            return agent.execute_question(q),200
+        if route=='unknown':
+            return {'answer':UNKNOWN},200
+        current=profile_context()
+        # Explicit existing ID remains supported for clients of the old /chat API.
+        if body.get('student_id') is not None:
+            sid=str(body['student_id']).strip()
+            if sid.startswith('SPA-'):
+                if not current or current['student_id'] != sid:
+                    return {'error':'Load your saved profile first.'},400
+            elif sid.isdigit():
+                current={'kind':'existing','student_id':sid,'module':body.get('module'),'presentation':body.get('presentation')}
+            else:
+                return {'error':'Enter a valid student ID.'},400
+        if not current:
+            cutoff,_=profiles.model_context()
+            return {'answer':NEED_PROFILE,'needs_profile':True,'modules':profiles.available_modules(),'cutoff_day':cutoff},200
+        if current['kind']=='new':
+            p=profiles.load_profile(current['student_id'])
+            if route=='database':
+                return {'answer':{'average_score':p['average_score'],'attendance_percentage':p['attendance_percentage'], 'study_hours_per_week':p['study_hours_per_week'],'submitted_assignments':p['submitted_assignments'],'missed_assignments':p['missed_assignments'],'total_clicks':p['platform_activity'], 'note':'Self-reported summary, not an official assessment history.'}},200
+            answer=profiles.predict_profile(p)
+            result={'answer':answer,'recommendations':profiles.recommendations(p)}
+            course=p['course']
+        else:
+            sid, module, presentation = current['student_id'],current.get('module'),current.get('presentation')
+            # Canonical queries ensure older rule-based agent routes personal requests correctly.
+            if route=='database':
+                canonical='Show my average score' if 'average' in q.lower() else ('Show my activity' if re.search(r'activity|click',q,re.I) else 'Show my assessment history')
+                result=agent.execute_question(canonical,sid,module,presentation)
+                if re.search(r'\b(attendance|study hours)\b',q,re.I):
+                    return {'answer':'Attendance and study hours are not recorded in the OULAD data.'},200
+                return result,200
+            result=agent.execute_question('Predict my academic performance',sid,module,presentation)
+            course=module
+        # Combined personal advice + RAG. OULAD module codes are anonymized;
+        # do not invent a mapping to the educational documents.
+        if re.search(r'\b(materials?|review|study|resources?)\b',q,re.I):
+            topic=agent.find_course(q)
+            if topic:
+                try:
+                    extra=rag_answer('Study materials about '+topic)
+                    result['study_materials']=extra['answer']; result['sources']=extra['sources']
+                except Exception:
+                    result['study_materials']='The study-material search service is currently unavailable.'
+            else:
+                result['study_materials']='Tell me the topic you want to review (for example Python or Statistics), and I can search the available materials.'
+        return result,200
+    except ValueError as e:
+        if 'earlier model' in str(e):
+            return {'error':str(e)},400
+        if route in ('ml','database') and ('student' in str(e).lower() or 'enrollment' in str(e).lower()):
+            return {'error':'We could not find a unique student enrollment. Load a valid student ID and select its module and presentation.'},400
+        return {'error':friendly_error(route),'status':'service_unavailable'},503
+    except Exception:
+        return {'error':friendly_error(route),'status':'service_unavailable'},503
+
+
+def friendly_error(route):
+    return {'rag':'The study-material search service is currently unavailable. Please try again later.',
+            'neo4j':'The course relationship service is currently unavailable. Please try again later.',
+            'ml':'The prediction service is currently unavailable. Please try again later.',
+            'database':'The student records service is currently unavailable. Please try again later.'}.get(route,'The service is currently unavailable.')
+
+
+def register_profile_routes(app):
+    # Session contains only a reference; academic values remain in local SQLite.
+    app.secret_key = os.getenv('FLASK_SECRET_KEY') or secrets.token_hex(32)
+    app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax', MAX_CONTENT_LENGTH=32768)
+
+    @app.get('/student/session')
+    def current_profile():
+        try:
+            return jsonify(profile_context=profile_context())
+        except Exception:
+            return jsonify(error='Your profile could not be loaded.'),503
+
+    @app.get('/student/form-options')
+    def form_options():
+        try:
+            cutoff,_=profiles.model_context()
+            return jsonify(modules=profiles.available_modules(),cutoff_day=cutoff)
+        except Exception:
+            return jsonify(error='Student profile setup is currently unavailable.'),503
+
+    @app.post('/student/profile')
+    def create_profile():
+        body=request.get_json(silent=True) or {}
+        if not isinstance(body,dict):
+            return jsonify(error='Invalid profile.'),400
+        try:
+            p, errors=profiles.validate_profile(body)
+            if errors:
+                return jsonify(errors=errors),400
+            sid=profiles.save_profile(p)
+            session['student_profile']={'kind':'new','student_id':sid}
+            return jsonify(profile_context=profile_context()),201
+        except Exception:
+            app.logger.exception('Profile save failed')
+            return jsonify(error='Your profile could not be saved. Please try again.'),503
+
+    @app.post('/student/load')
+    def load_student():
+        body=request.get_json(silent=True) or {}
+        sid=str(body.get('student_id') or '').strip()
+        try:
+            if re.fullmatch(r'SPA-[0-9a-f]{32}',sid):
+                p=profiles.load_profile(sid)
+                if not p:
+                    return jsonify(error='We could not find a student with this ID. You can create a new profile instead.'),404
+                session['student_profile']={'kind':'new','student_id':sid}
+            elif sid.isdigit() and len(sid)<=16:
+                rows=select_student(sid,body.get('module') or None,body.get('presentation') or None)
+                if len(rows)>1:
+                    options=rows[['code_module','code_presentation']].drop_duplicates().to_dict('records')
+                    return jsonify(enrollments=options),409
+                row=rows.iloc[0]
+                session['student_profile']={'kind':'existing','student_id':sid,'module':str(row.code_module),'presentation':str(row.code_presentation)}
+            else:
+                return jsonify(error='Enter a valid student ID or saved SPA profile ID.'),400
+            return jsonify(profile_context=profile_context())
+        except ValueError:
+            return jsonify(error='We could not find a student with this ID. You can create a new profile instead.'),404
+        except Exception:
+            return jsonify(error='The student records service is currently unavailable.'),503
+
+    @app.post('/student/session/clear')
+    def clear_profile():
+        session.pop('student_profile',None)
+        return jsonify(profile_context=None)
+
+
+================ student_profiles.py ================
+
+"""Local student profiles and a separately trained, form-compatible ML service."""
+import hashlib
+import json
+import math
+import sqlite3
+import uuid
+from pathlib import Path
+from contextlib import closing
+
+import joblib
+import pandas as pd
+
+BASE = Path(__file__).resolve().parent
+DB = BASE / 'data' / 'student_advisor.db'
+DATA = BASE / 'data' / 'processed_features.csv'
+INFO = BASE / 'models' / 'model_info.json'
+FORM_MODEL = BASE / 'models' / 'profile_models.pkl'
+FEATURES = ['code_module', 'average_score', 'assessment_count',
+            'missed_assessments', 'vle_clicks', 'num_of_prev_attempts']
+
+
+def model_context():
+    raw = INFO.read_bytes()
+    info = json.loads(raw)
+    return int(info['cutoff_day']), hashlib.sha256(raw).hexdigest()
+
+
+def available_modules():
+    return sorted(pd.read_csv(DATA, usecols=['code_module']).code_module.dropna().unique().tolist())
+
+
+def validate_profile(body):
+    errors, profile = {}, {}
+    profile['full_name'] = str(body.get('full_name') or '').strip()
+    if len(profile['full_name']) > 100:
+        errors['full_name'] = 'Use no more than 100 characters.'
+    profile['course'] = str(body.get('course') or '').strip().upper()
+    if profile['course'] not in available_modules():
+        errors['course'] = 'Choose a module supported by the trained model.'
+    fields = {
+        'average_score': (False, 100, True),
+        'attendance_percentage': (False, 100, False),
+        'study_hours_per_week': (False, 168, False),
+        'submitted_assignments': (True, 1000, True),
+        'missed_assignments': (True, 1000, True),
+        'platform_activity': (True, 10000000, True),
+        'previous_attempts': (True, 100, True),
+    }
+    for key, (integer, maximum, required) in fields.items():
+        value = body.get(key)
+        if value is None or value == '':
+            if required:
+                errors[key] = 'Please complete this field.'
+            profile[key] = None
+            continue
+        try:
+            if isinstance(value, bool):
+                raise ValueError()
+            number = float(value)
+            if not math.isfinite(number) or not 0 <= number <= maximum or (integer and not number.is_integer()):
+                raise ValueError()
+            profile[key] = int(number) if integer else number
+        except (TypeError, ValueError, OverflowError):
+            errors[key] = f'Enter a {"whole number" if integer else "number"} between 0 and {maximum}.'
+    if not errors and profile['submitted_assignments'] == 0:
+        errors['submitted_assignments'] = 'At least one graded submission is needed for a score-based estimate.'
+    cutoff, fingerprint = model_context()
+    if str(body.get('cutoff_day')) != str(cutoff):
+        errors['course'] = 'The model has changed. Reopen the form and use the current cutoff.'
+    profile.update(cutoff_day=cutoff, model_fingerprint=fingerprint)
+    return profile, errors
+
+
+def connect():
+    DB.parent.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(DB, timeout=10)
+    con.row_factory = sqlite3.Row
+    con.execute('''CREATE TABLE IF NOT EXISTS students (
+        id INTEGER PRIMARY KEY, student_id TEXT NOT NULL UNIQUE,
+        full_name TEXT, course TEXT NOT NULL, average_score REAL NOT NULL,
+        attendance_percentage REAL, study_hours_per_week REAL,
+        submitted_assignments INTEGER NOT NULL, missed_assignments INTEGER NOT NULL,
+        platform_activity INTEGER NOT NULL, previous_attempts INTEGER NOT NULL,
+        cutoff_day INTEGER NOT NULL, model_fingerprint TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)''')
+    con.commit()
+    return con
+
+
+def save_profile(profile):
+    student_id = 'SPA-' + uuid.uuid4().hex
+    keys = ['full_name', 'course', 'average_score', 'attendance_percentage',
+            'study_hours_per_week', 'submitted_assignments', 'missed_assignments',
+            'platform_activity', 'previous_attempts', 'cutoff_day', 'model_fingerprint']
+    with closing(connect()) as con, con:
+        con.execute('INSERT INTO students (student_id,' + ','.join(keys) + ') VALUES (' +
+                    ','.join('?' for _ in range(len(keys)+1)) + ')',
+                    [student_id] + [profile[k] for k in keys])
+    return student_id
+
+
+def load_profile(student_id):
+    with closing(connect()) as con:
+        row = con.execute('SELECT * FROM students WHERE student_id=?', (student_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def profile_features(p):
+    return pd.DataFrame([{
+        'code_module': p['course'], 'average_score': p['average_score'],
+        'assessment_count': p['submitted_assignments'], 'missed_assessments': p['missed_assignments'],
+        'vle_clicks': p['platform_activity'], 'num_of_prev_attempts': p['previous_attempts'],
+    }], columns=FEATURES)
+
+
+def predict_profile(p):
+    cutoff, fingerprint = model_context()
+    if p['cutoff_day'] != cutoff or p['model_fingerprint'] != fingerprint:
+        raise ValueError('Your profile uses an earlier model. Create a new profile for the current cutoff.')
+    bundle = joblib.load(FORM_MODEL)
+    if bundle['fingerprint'] != fingerprint or bundle['features'] != FEATURES:
+        raise RuntimeError('Form-compatible model needs retraining.')
+    X = profile_features(p)
+    performance, risk = bundle['performance'], bundle['risk']
+    result = str(performance.predict(X)[0])
+    risk_result = str(risk.predict(X)[0])
+    prob = float(performance.predict_proba(X)[0][list(performance.classes_).index(result)])
+    risk_prob = float(risk.predict_proba(X)[0][list(risk.classes_).index('At Risk')])
+    return dict(predicted_result=result, risk_prediction=risk_result,
+                risk_level='High' if risk_result == 'At Risk' else 'Low',
+                confidence=prob, risk_probability=risk_prob, cutoff_day=cutoff,
+                note='Estimate from the six-field profile model; not a guaranteed result. Probabilities are not calibrated.')
+
+
+def recommendations(p):
+    items = []
+    if p['average_score'] < 60:
+        items.append('Review low-scoring assessments with your tutor and practise similar questions.')
+    if p['missed_assignments']:
+        items.append('Check missed assignments and deadlines with your tutor.')
+    if p['platform_activity'] == 0:
+        items.append('Start using the online course materials regularly.')
+    if p.get('attendance_percentage') is not None and p['attendance_percentage'] < 75:
+        items.append('Discuss attendance barriers and a feasible attendance plan with your tutor.')
+    if p.get('study_hours_per_week') is not None and p['study_hours_per_week'] < 5:
+        items.append('Try a manageable weekly study schedule, adjusted to your course workload.')
+    return items or ['Maintain a consistent study schedule and review feedback from your assessments.']
+
+
+================ train_profile.py ================
+
+"""Train separate six-feature models using the current processed OULAD data.
+Does NOT overwrite trained_model.pkl, risk_model.pkl or model_info.json.
+"""
+import joblib
+import pandas as pd
+from sklearn.compose import ColumnTransformer
+from sklearn.ensemble import RandomForestClassifier, HistGradientBoostingClassifier
+from sklearn.impute import SimpleImputer
+from sklearn.metrics import accuracy_score, classification_report
+from sklearn.model_selection import StratifiedGroupKFold
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder
+from student_profiles import DATA, FORM_MODEL, FEATURES, model_context
+
+
+def candidates():
+    return {
+        'Random Forest': RandomForestClassifier(n_estimators=200, max_depth=14, min_samples_leaf=5, n_jobs=2, random_state=42),
+        'Histogram Gradient Boosting': HistGradientBoostingClassifier(max_iter=180, max_leaf_nodes=31, l2_regularization=2, random_state=42),
+    }
+
+
+def pipeline(clf):
+    return Pipeline([('preprocess', ColumnTransformer([
+        ('numeric', SimpleImputer(strategy='median'), FEATURES[1:]),
+        ('module', OneHotEncoder(handle_unknown='ignore', sparse_output=False), ['code_module'])])), ('classifier', clf)])
+
+
+def train():
+    cutoff, fingerprint = model_context()
+    data = pd.read_csv(DATA)
+    needed = set(FEATURES + ['cutoff_day', 'final_result', 'id_student'])
+    if not needed.issubset(data.columns) or not data.cutoff_day.eq(cutoff).all():
+        raise ValueError('Run your updated main train.py first; its processed data must match model_info.json.')
+    # Only train on scored students who could actually fill this form.
+    data = data.dropna(subset=FEATURES).copy()
+    data = data[data.average_score.between(0,100) & data.assessment_count.gt(0) &
+                data.final_result.isin(['Distinction','Fail','Pass','Withdrawn'])].reset_index(drop=True)
+    X, y, groups = data[FEATURES], data.final_result, data.id_student
+    if len(data) < 100 or y.nunique() != 4:
+        raise ValueError('Insufficient scored training data. Use a suitable cutoff with score proxy enabled.')
+    dev, test = next(StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42).split(X,y,groups))
+    t,v = next(StratifiedGroupKFold(n_splits=4, shuffle=True, random_state=42).split(X.iloc[dev],y.iloc[dev],groups.iloc[dev]))
+    tr, va = dev[t], dev[v]
+    assert set(groups.iloc[dev]).isdisjoint(groups.iloc[test])
+    assert set(groups.iloc[tr]).isdisjoint(groups.iloc[va])
+    bundle = dict(features=FEATURES, fingerprint=fingerprint, cutoff_day=cutoff, metrics={})
+    for task, target in [('performance',y), ('risk', y.isin(['Fail','Withdrawn']).map({True:'At Risk',False:'Not At Risk'}))]:
+        scores = {}
+        for name, clf in candidates().items():
+            model = pipeline(clf).fit(X.iloc[tr], target.iloc[tr])
+            scores[name] = accuracy_score(target.iloc[va], model.predict(X.iloc[va]))
+        name = max(scores, key=scores.get)
+        model = pipeline(candidates()[name]).fit(X.iloc[dev],target.iloc[dev])
+        pred = model.predict(X.iloc[test])
+        acc = accuracy_score(target.iloc[test],pred)
+        bundle[task] = model
+        bundle['metrics'][task] = {'model':name,'accuracy':float(acc),'validation':scores}
+        print(f'{task}: {name}, independent grouped test accuracy = {acc:.2%}')
+        print(classification_report(target.iloc[test],pred,zero_division=0))
+    temp = FORM_MODEL.with_suffix('.tmp')
+    joblib.dump(bundle,temp)
+    temp.replace(FORM_MODEL)
+    print('Saved:', FORM_MODEL, '| cutoff:', cutoff, '| scored rows:', len(data))
+    return bundle['metrics']
+
+
+if __name__ == '__main__':
+    train()
+
+
+================ tests/test_student_gui.py ================
+
+"""Student-facing route tests: no live Chroma or Neo4j needed."""
+import json
+import pandas as pd
+import pytest
+from app import app
+import agent
+import student_profiles as p
+import student_chat
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    info=tmp_path/'model_info.json'; info.write_text(json.dumps({'cutoff_day':224}))
+    data=tmp_path/'data.csv'; pd.DataFrame({'code_module':['AAA','BBB']}).to_csv(data,index=False)
+    monkeypatch.setattr(p,'INFO',info); monkeypatch.setattr(p,'DATA',data)
+    monkeypatch.setattr(p,'DB',tmp_path/'student_advisor.db')
+    app.config.update(TESTING=True)
+    with app.test_client() as client:
+        yield client
+
+
+def valid():
+    return dict(full_name='Test Student',course='AAA',average_score=70,attendance_percentage=85,
+                study_hours_per_week=10,submitted_assignments=4,missed_assignments=1,
+                platform_activity=250,previous_attempts=0,cutoff_day=224)
+
+
+def test_initial_screen(client):
+    res=client.get('/gui'); assert res.status_code==200
+    assert b'Student Performance Advisor' in res.data and b'id="question"' in res.data
+    assert b'id="health"' not in res.data and b'id="quick"' not in res.data
+    assert client.get('/',headers={'Accept':'text/html'}).status_code==302
+    assert client.get('/').is_json
+
+
+def test_general_rag_without_profile(client,monkeypatch):
+    monkeypatch.setattr(agent,'search_documents',lambda q:{'answer':'Python functions','sources':['python.txt']})
+    r=client.post('/chat',json={'question':'Find study materials about Python'}).json
+    assert r['answer']=='Python functions' and not r.get('needs_profile')
+
+
+def test_graph_without_profile(client,monkeypatch):
+    monkeypatch.setattr(agent,'execute_question',lambda *a,**k:{'answer':{'prerequisites':[]}})
+    r=client.post('/chat',json={'question':'What are the prerequisites for Machine Learning?'}).json
+    assert 'prerequisites' in r['answer'] and not r.get('needs_profile')
+
+
+def test_form_only_when_needed(client):
+    for q in ['Predict my academic performance','What is my academic risk?','Why is my performance low?','How can I improve my performance?','Show my assessment history','What is my average score?','Am I at risk?']:
+        r=client.post('/chat',json={'question':q}); assert r.status_code==200 and r.json['needs_profile']
+
+
+def test_profile_validation(client):
+    r=client.post('/student/profile',json={**valid(),'average_score':120,'study_hours_per_week':-1,'attendance_percentage':-10})
+    assert r.status_code==400 and set(r.json['errors'])=={'average_score','study_hours_per_week','attendance_percentage'}
+
+
+def test_save_reuse_load(client,monkeypatch):
+    monkeypatch.setattr(p,'predict_profile',lambda profile:{'predicted_result':'Pass','risk_level':'Low'})
+    r=client.post('/student/profile',json=valid()); assert r.status_code==201
+    sid=r.json['profile_context']['student_id']; assert p.load_profile(sid)['average_score']==70
+    r=client.post('/chat',json={'question':'Predict my performance'}); assert r.json['answer']['predicted_result']=='Pass'
+    r=client.post('/chat',json={'question':'What is my average score?'}); assert r.json['answer']['average_score']==70
+    client.post('/student/session/clear'); assert client.get('/student/session').json['profile_context'] is None
+    assert client.post('/student/load',json={'student_id':sid}).status_code==200
+    assert client.post('/chat',json={'question':'What is my academic risk?'}).json['answer']['risk_level']=='Low'
+
+
+def test_existing_enrollment(client,monkeypatch):
+    monkeypatch.setattr(student_chat,'select_student',lambda *a:pd.DataFrame([{'code_module':'AAA','code_presentation':'2013J'}]))
+    r=client.post('/student/load',json={'student_id':'123'}); assert r.status_code==200 and r.json['profile_context']['module']=='AAA'
+    monkeypatch.setattr(agent,'execute_question',lambda *a:{'answer':{'predicted_result':'Pass'}})
+    assert client.post('/chat',json={'question':'Predict my academic performance'}).json['answer']['predicted_result']=='Pass'
+
+
+def test_unavailable_services(client,monkeypatch):
+    def fail(*a,**k): raise RuntimeError('private exception')
+    monkeypatch.setattr(agent,'search_documents',fail); monkeypatch.setattr(agent,'execute_question',fail)
+    for q in ['Find study materials about Python','What are the prerequisites for Machine Learning?']:
+        r=client.post('/chat',json={'question':q}); assert r.status_code==503 and 'private exception' not in r.json['error']
+    client.post('/student/profile',json=valid()); monkeypatch.setattr(p,'predict_profile',fail)
+    r=client.post('/chat',json={'question':'Predict my performance'}); assert r.status_code==503 and 'prediction service' in r.json['error']
+
+
+def test_unknown_and_empty(client):
+    assert client.post('/chat',json={'question':'Tell me about the weather'}).json['answer']==student_chat.UNKNOWN
+    assert client.post('/chat',json={'question':' '}).status_code==400
+
+
+================ README_GUI.md ================
+
+# Student Performance Advisor — student-facing GUI update
+
+## Install
+Stop the old server (Ctrl+C). Copy app.py and gui.py into the Project root, replacing those files. Add student_chat.py, student_profiles.py, train_profile.py to the root; add tests/test_student_gui.py inside the existing tests directory. Do not replace train.py, model_utils.py, agent.py, predict.py, database.py, rag.py or graph.py from your working high-accuracy version. Keep your .env, models and data. Set FLASK_PORT=5001 in .env if port 5000 is occupied.
+
+From the Project root:
+
+```bash
+./.venv/bin/python train_profile.py
+./.venv/bin/python -m pytest -v
+./.venv/bin/python gui.py
+```
+
+Open http://127.0.0.1:5001/gui (or the address printed in Terminal). Browser visits to / redirect to /gui; JSON API clients can still access the original / response. No additional Python libraries are required beyond the working project. The startup process checks the Chroma index and initializes Neo4j; failures are logged, and the chat can still use other available services.
+
+## Student flow
+General questions use /chat without a profile. Personal questions prompt for a form inside the conversation. Enter actual data from course start through the cutoff printed in the form. The new profile is saved in SQLite and the session stores only its reference. The user receives a random SPA identifier to load later. Keep it private. A historical OULAD numeric ID uses the existing model and enrollment record; choose a module and presentation if multiple records exist. Clear chat preserves the active profile; Switch student > Unload profile removes it from the session (not from SQLite).
+
+## Model and limitations
+The original high-feature model is not suitable for nine user-entered fields without inventing many unavailable details. train_profile.py trains two additional, real models from the current processed OULAD data. Six input features match course code, average score, submitted assessments, missed assessments, platform clicks and previous attempts. Attendance and weekly hours are optional and are used only for rule-based advice. The full name is optional and not used for prediction. Training is restricted to scored records with all six features. The cutoff and metadata fingerprint must match; retrain the profile models when the main model changes. The stored profile must also match the current model and cutoff. At day 224, an independent grouped holdout in the development environment produced 76.58% performance and 88.47% risk accuracy (4,232 test rows). These results do not guarantee individual outcomes or accuracy on new real students. Withdrawn recall was zero in the four-class profile test. OULAD module codes are anonymized, and the example Knowledge Graph courses cannot be reliably mapped to those codes. Profile analytics are self-reported summaries, not official assessment records. The RAG search uses a heuristic distance threshold and remains extractive. Both original and profile models use the score-availability proxy when the source data was prepared with it; actual grade release timing is not known. Day 224 is late in a course and not an early-warning horizon.
+
+## Storage and privacy
+The local SQLite file is data/student_advisor.db. The additional models are models/profile_models.pkl. Do not commit the SQLite file or .env to Git. The application binds to loopback and is a local demo, not an authenticated production student portal. Numeric OULAD IDs access historical data; saved SPA IDs act as private access tokens. A new Flask secret is generated on restart unless FLASK_SECRET_KEY is set in .env. Session state may therefore reset when restarting; the profile can still be loaded by ID. Production deployment needs identity verification, authorization, CSRF protection, secure session and retention/deletion controls.
+
+## Tests
+20 original and new route tests passed in a local test environment with service stubs for Chroma and Neo4j. Actual OULAD feature extraction, form-model training, SQLite persistence and actual prediction through /chat were also tested. Browser behavior and live Neo4j/Chroma integration on the target Mac still need a manual check.

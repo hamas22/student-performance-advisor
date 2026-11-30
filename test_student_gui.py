@@ -1,0 +1,115 @@
+"""Student-facing route tests: no live Chroma or Neo4j needed."""
+import json
+import pandas as pd
+import pytest
+from app import app
+import agent
+import student_profiles as p
+import student_chat
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    info=tmp_path/'model_info.json'; info.write_text(json.dumps({'cutoff_day':224}))
+    data=tmp_path/'data.csv'; pd.DataFrame({'code_module':['AAA','BBB']}).to_csv(data,index=False)
+    monkeypatch.setattr(p,'INFO',info); monkeypatch.setattr(p,'DATA',data)
+    monkeypatch.setattr(p,'DB',tmp_path/'student_advisor.db')
+    app.config.update(TESTING=True)
+    with app.test_client() as client:
+        yield client
+
+
+def valid():
+    return dict(full_name='Test Student',course='Data Science',average_score=70,attendance_percentage=85,
+                study_hours_per_week=10,submitted_assignments=4,missed_assignments=1,
+                platform_activity=250,previous_attempts=0,cutoff_day=224)
+
+
+def test_initial_screen(client):
+    res=client.get('/gui'); assert res.status_code==200
+    assert b'Student Performance Advisor' in res.data and b'id="question"' in res.data
+    assert b'id="health"' not in res.data and b'id="quick"' not in res.data
+    assert client.get('/',headers={'Accept':'text/html'}).status_code==302
+    assert client.get('/').is_json
+
+
+def test_general_rag_without_profile(client,monkeypatch):
+    monkeypatch.setattr(agent,'search_documents',lambda q:{'answer':'Python functions','sources':['python.txt']})
+    r=client.post('/chat',json={'question':'Find study materials about Python'}).json
+    assert r['answer']=='Python functions' and not r.get('needs_profile')
+
+
+def test_graph_without_profile(client,monkeypatch):
+    monkeypatch.setattr(agent,'execute_question',lambda *a,**k:{'answer':{'prerequisites':[]}})
+    r=client.post('/chat',json={'question':'What are the prerequisites for Machine Learning?'}).json
+    assert 'prerequisites' in r['answer'] and not r.get('needs_profile')
+
+
+def test_form_only_when_needed(client):
+    for q in ['Predict my academic performance','What is my academic risk?','Why is my performance low?','How can I improve my performance?','Show my assessment history','What is my average score?','Am I at risk?']:
+        r=client.post('/chat',json={'question':q}); assert r.status_code==200 and r.json['needs_profile']
+
+
+def test_profile_validation(client):
+    r=client.post('/student/profile',json={**valid(),'average_score':120,'study_hours_per_week':-1,'attendance_percentage':-10})
+    assert r.status_code==400 and set(r.json['errors'])=={'average_score','study_hours_per_week','attendance_percentage'}
+
+
+def test_save_reuse_load(client,monkeypatch):
+    monkeypatch.setattr(p,'predict_profile',lambda profile:{'predicted_result':'Pass','risk_level':'Low'})
+    r=client.post('/student/profile',json=valid()); assert r.status_code==201
+    sid=r.json['profile_context']['student_id']; assert p.load_profile(sid)['average_score']==70
+    r=client.post('/chat',json={'question':'Predict my performance'}); assert r.json['answer']['predicted_result']=='Pass'
+    r=client.post('/chat',json={'question':'What is my average score?'}); assert r.json['answer']['average_score']==70
+    client.post('/student/session/clear'); assert client.get('/student/session').json['profile_context'] is None
+    assert client.post('/student/load',json={'student_id':sid}).status_code==200
+    assert client.post('/chat',json={'question':'What is my academic risk?'}).json['answer']['risk_level']=='Low'
+
+
+def test_existing_enrollment(client,monkeypatch):
+    monkeypatch.setattr(student_chat,'select_student',lambda *a:pd.DataFrame([{'code_module':'AAA','code_presentation':'2013J'}]))
+    r=client.post('/student/load',json={'student_id':'123'}); assert r.status_code==200 and r.json['profile_context']['module']=='AAA'
+    monkeypatch.setattr(agent,'execute_question',lambda *a:{'answer':{'predicted_result':'Pass'}})
+    assert client.post('/chat',json={'question':'Predict my academic performance'}).json['answer']['predicted_result']=='Pass'
+
+
+def test_unavailable_services(client,monkeypatch):
+    def fail(*a,**k): raise RuntimeError('private exception')
+    monkeypatch.setattr(agent,'search_documents',fail); monkeypatch.setattr(agent,'execute_question',fail)
+    for q in ['Find study materials about Python','What are the prerequisites for Machine Learning?']:
+        r=client.post('/chat',json={'question':q}); assert r.status_code==503 and 'private exception' not in r.json['error']
+    client.post('/student/profile',json=valid()); monkeypatch.setattr(p,'predict_profile',fail)
+    r=client.post('/chat',json={'question':'Predict my performance'}); assert r.status_code==503 and 'prediction service' in r.json['error']
+
+
+def test_unknown_and_empty(client):
+    assert client.post('/chat',json={'question':'Tell me about the weather'}).json['answer']==student_chat.UNKNOWN
+    assert client.post('/chat',json={'question':' '}).status_code==400
+
+
+def test_free_subject_is_optional_and_not_a_model_feature(client):
+    for subject in ['Data Science', 'Mathematics', '', 'الرياضيات']:
+        r=client.post('/student/profile',json={**valid(),'course':subject})
+        assert r.status_code==201
+        profile=p.load_profile(r.json['profile_context']['student_id'])
+        assert profile['course']==subject
+        assert list(p.profile_features(profile).columns)==p.FEATURES
+        assert 'code_module' not in p.FEATURES and len(p.FEATURES)==5
+    r=client.post('/student/profile',json={**valid(),'course':'x'*101})
+    assert r.status_code==400 and 'course' in r.json['errors']
+
+def test_subject_does_not_change_prediction_features(client):
+    a,_=p.validate_profile({**valid(),'course':'Python'})
+    b,_=p.validate_profile({**valid(),'course':'Statistics'})
+    pd.testing.assert_frame_equal(p.profile_features(a),p.profile_features(b))
+
+def test_subject_used_for_study_materials(client,monkeypatch):
+    monkeypatch.setattr(p,'predict_profile',lambda profile:{'predicted_result':'Pass'})
+    queries=[]
+    def search(q):
+        queries.append(q)
+        return {'answer':'Python materials','sources':['python.txt']}
+    monkeypatch.setattr(agent,'search_documents',search)
+    assert client.post('/student/profile',json={**valid(),'course':'Python'}).status_code==201
+    r=client.post('/chat',json={'question':'Why is my performance low and which materials should I review?'})
+    assert r.status_code==200 and queries==['Study materials about Python']

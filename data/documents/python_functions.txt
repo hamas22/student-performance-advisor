@@ -1,0 +1,31 @@
+Python Functions
+
+A function is a reusable block of code that performs a specific task.
+
+Functions are defined using the def keyword.
+
+Example:
+
+def calculate_average(numbers):
+    return sum(numbers) / len(numbers)
+
+Parameters:
+Parameters are variables passed into a function.
+
+Return:
+The return statement sends a result back to the caller.
+
+Lambda Functions:
+Lambda functions are small anonymous functions.
+
+Example:
+
+square = lambda x: x * x
+
+Benefits of Functions:
+- Code reusability.
+- Better organization.
+- Easier debugging.
+- Reduced code duplication.
+
+Functions are important in data science because they help organize data processing and machine learning pipelines.

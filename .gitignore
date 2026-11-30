@@ -1,43 +1,35 @@
-# Python
-__pycache__/
-*.py[cod]
-*$py.class
-*.so
-.Python
-env/
+# Virtual Environments
+.venv*/
 venv/
-.venv/
-*.egg-info/
-dist/
-build/
+env/
 
-# Data
-*.csv
-*.parquet
-*.pkl
+# Environment Variables
+.env
+.env.*
+!.env.example
 
-# Database
-chromadb_data/
-neo4j_data/
+# Python Cache
+__pycache__/
+*.pyc
+.pytest_cache/
 
-# IDE
+# Local Databases
+chroma_db/
+data/student_advisor.db*
+*.sqlite3
+
+# Backup Models
+models_224/
+
+# Training Logs
+catboost_info/
+
+# Operating System Files
+.DS_Store
+
+# IDE Files
 .vscode/
 .idea/
-*.swp
-*.swo
 
-# Env
-.env
-.env.local
-*.pyc
-
-# Notebooks
-.ipynb_checkpoints/
-
-# Model
-*.bin
-*.pt
-*.h5
-
-# Logs
+# Temporary Files
 *.log

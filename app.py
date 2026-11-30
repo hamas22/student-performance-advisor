@@ -1,202 +1,159 @@
-#!/usr/bin/env python3
-"""Backend API for Student Performance Advisor."""
-import os
-import json
-import pickle
-import pandas as pd
-from flask import Flask, request, jsonify
-from flask_cors import CORS
-from typing import Dict, Any
 
-# Import modules
-from agent.graph import StudentPerformanceAdvisor
-import sys
-import os
-import importlib.util
+from flask import Flask, request, jsonify, redirect
+from dotenv import load_dotenv
+from pathlib import Path
+load_dotenv(Path(__file__).resolve().parent / ".env")
 
-# Import neo4j queries directly to avoid conflict with neo4j library
-neo4j_queries_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'neo4j', 'queries.py')
-spec = importlib.util.spec_from_file_location("neo4j_queries", neo4j_queries_path)
-neo4j_queries_module = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(neo4j_queries_module)
-StudentGraphDatabase = neo4j_queries_module.StudentGraphDatabase
+from agent import execute_question, classify_question
+from predict import predict_student
+from rag import ingest_documents
+from graph import KnowledgeGraph
+
 
 app = Flask(__name__)
-CORS(app)
-
-# Load model
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-MODEL_PATH = os.path.join(BASE_DIR, 'Ml', 'model.pkl')
-model_data = None
 
 
-def load_model():
-    """Load trained model."""
-    global model_data
-    if model_data is None and os.path.exists(MODEL_PATH):
-        with open(MODEL_PATH, 'rb') as f:
-            model_data = pickle.load(f)
-    return model_data
+@app.route("/", methods=["GET"])
+def home():
+    if request.accept_mimetypes.best_match(["application/json", "text/html"]) == "text/html":
+        return redirect("/gui")
 
-
-@app.route('/api/predict', methods=['POST'])
-def predict_grade():
-    """Predict student performance (pass/fail)."""
-    try:
-        data = request.get_json(silent=True) or {}
-        student_data = data.get('student_data')
-
-        if not isinstance(student_data, dict):
-            return jsonify({
-                'error': 'student_data must be a valid object'
-            }), 400
-
-        model = load_model()
-
-        if not model:
-            return jsonify({
-                'error': 'Model not found'
-            }), 404
-
-        # Import predict module functions
-        from Ml.predict import predict_performance
-
-        result = predict_performance(student_data, model)
-
-        return jsonify(result)
-
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
-
-
-@app.route('/api/analyze', methods=['POST'])
-def analyze_student():
-    """Run full analysis on student."""
-    try:
-        data = request.json
-        student_data = data.get('student_data', {})
-
-        advisor = StudentPerformanceAdvisor()
-        result = advisor.run(student_data)
-
-        return jsonify(result)
-
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
-
-
-@app.route('/api/risk', methods=['POST'])
-def assess_risk():
-    """Assess academic risk."""
-    try:
-        data = request.json
-        gpa_sem1 = data.get('gpa_sem1', 0)
-        gpa_sem2 = data.get('gpa_sem2', 0)
-
-        advisor = StudentPerformanceAdvisor()
-        result = advisor.get_risk_assessment(gpa_sem1, gpa_sem2)
-
-        return jsonify(result)
-
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
-
-
-@app.route('/api/recommendations', methods=['POST'])
-def get_recommendations():
-    """Get academic recommendations."""
-    try:
-        data = request.json
-        department = data.get('department', 'General')
-        gpa = data.get('gpa', 3.0)
-
-        advisor = StudentPerformanceAdvisor()
-        result = advisor.get_recommendations(department, gpa)
-
-        return jsonify(result)
-
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
-
-
-@app.route('/api/graph/search', methods=['GET'])
-def search_graph():
-    """Search Neo4j graph database."""
-    try:
-        department = request.args.get('department', None)
-        top_n = int(request.args.get('top_n', 10))
-
-        sgdb = StudentGraphDatabase()
-        sgdb.connect()
-
-        try:
-            results = sgdb.find_top_students(department, top_n)
-        finally:
-            sgdb.close()
-
-        return jsonify(results)
-
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
-
-
-@app.route('/api/chat', methods=['POST'])
-def chat():
-    """Chat with the AI Academic Advisor."""
-    try:
-        data = request.json
-        message = data.get('message', '')
-        history = data.get('history', [])
-        
-        advisor = StudentPerformanceAdvisor()
-        result = advisor.chat(message, history)
-        
-        return jsonify(result)
-    
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
-
-
-@app.route('/api/health', methods=['GET'])
-def health_check():
-    """Health check endpoint."""
-    global model_data
-    if model_data is None:
-        model_data = load_model()
     return jsonify({
-        'status': 'healthy',
-        'model_loaded': model_data is not None
+        "name": "Student Performance Advisor",
+        "status": "running",
+        "version": "1.0",
+        "endpoints": [
+            "/health",
+            "/chat",
+            "/predict",
+            "/rag/ingest",
+            "/graph/init"
+        ]
     })
 
 
-@app.route('/api/predict/simple', methods=['POST'])
-def simple_predict():
-    """Simple prediction endpoint - just needs GPA."""
+@app.route("/health", methods=["GET"])
+def health():
+
+    return jsonify({
+        "status": "healthy",
+        "application": "Student Performance Advisor"
+    })
+
+
+@app.route("/chat", methods=["POST"])
+def chat():
+    from student_chat import handle_chat
+    body = request.get_json(silent=True) or {}
+    if not isinstance(body, dict):
+        return jsonify(error="Invalid request."), 400
+    result, status = handle_chat(body)
+    return jsonify(result), status
+
+
+@app.route("/predict", methods=["POST"])
+def predict():
+
+    body = request.get_json(silent=True) or {}
+
+    student_id = body.get("student_id")
+
+    if student_id is None:
+        return jsonify({
+            "error": "student_id is required."
+        }), 400
+
     try:
-        data = request.get_json(silent=True) or {}
-        
-        gpa = data.get('gpa', 3.0)
-        
-        if not isinstance(gpa, (int, float)):
-            gpa = float(gpa) if gpa else 3.0
-        
-        if gpa < 0 or gpa > 4.0:
-            return jsonify({'error': 'GPA must be between 0 and 4.0'}), 400
-        
-        predicted_grade = (gpa / 4.0) * 4.0
-        
-        result = {
-            'predicted_grade': float(predicted_grade),
-            'gpa_input': float(gpa),
-            'risk_level': 'High' if gpa < 2.0 else 'Medium' if gpa < 3.0 else 'Low',
-            'confidence': 0.95 if gpa >= 2.5 else 0.85
-        }
-        
-        return jsonify(result)
-        
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+
+        result = predict_student(
+            student_id=student_id,
+            code_module=body.get("module"),
+            code_presentation=body.get("presentation")
+        )
+
+        return jsonify(result), 200
+
+    except FileNotFoundError as error:
+
+        return jsonify({
+            "error": str(error)
+        }), 503
+
+    except ValueError as error:
+
+        return jsonify({
+            "error": str(error)
+        }), 404
+
+    except Exception:
+
+        app.logger.exception("Prediction failed")
+
+        return jsonify({
+            "error": "Prediction service failed."
+        }), 500
 
 
-if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5001, debug=True)
+@app.route("/rag/ingest", methods=["POST"])
+def rag_ingest():
+
+    try:
+
+        result = ingest_documents()
+
+        return jsonify(result), 200
+
+    except Exception as error:
+
+        app.logger.exception("RAG ingestion failed")
+
+        return jsonify({
+            "error": str(error)
+        }), 503
+
+
+@app.route("/graph/init", methods=["POST"])
+def graph_init():
+
+    graph = KnowledgeGraph()
+
+    try:
+
+        result = graph.initialize()
+
+        return jsonify(result), 200
+
+    except RuntimeError as error:
+
+        return jsonify({
+            "error": str(error),
+            "status": "neo4j_unavailable"
+        }), 503
+
+    finally:
+        graph.close()
+
+
+from student_chat import register_profile_routes
+from gui import register_gui, initialize_services
+
+register_profile_routes(app)
+register_gui(app)
+
+
+if __name__ == "__main__":
+
+    from dotenv import load_dotenv
+    import os
+
+    load_dotenv()
+
+    host = os.getenv("FLASK_HOST", "127.0.0.1")
+    port = int(os.getenv("FLASK_PORT", "5001"))
+
+    initialize_services(app)
+    app.run(
+        host=host,
+        port=port,
+        debug=False
+    )

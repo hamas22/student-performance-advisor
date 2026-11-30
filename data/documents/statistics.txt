@@ -1,0 +1,35 @@
+Statistics for Data Science
+
+Statistics helps analyze and understand data.
+
+Mean:
+The mean is the sum of values divided by the number of values.
+
+Median:
+The median is the middle value after sorting the data.
+
+Mode:
+The mode is the most frequent value.
+
+Standard Deviation:
+Standard deviation measures how spread out values are around the mean.
+
+Variance:
+Variance measures the average squared deviation from the mean.
+
+Correlation:
+Correlation measures the strength and direction of a relationship between two variables.
+
+Probability:
+Probability measures how likely an event is to occur.
+
+Linear Algebra:
+Linear algebra studies vectors and matrices.
+
+Prerequisites for Machine Learning:
+- Basic Python programming.
+- Statistics.
+- Probability.
+- Linear Algebra.
+
+These concepts help students understand machine learning algorithms and data analysis.
