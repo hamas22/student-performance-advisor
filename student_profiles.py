@@ -111,22 +111,26 @@ def profile_features(p):
 
 
 def predict_profile(p):
+    from regression import predict_performance
+
     cutoff, fingerprint = model_context()
     if p['cutoff_day'] != cutoff or p['model_fingerprint'] != fingerprint:
         raise ValueError('Your profile uses an earlier model. Create a new profile for the current cutoff.')
-    bundle = joblib.load(FORM_MODEL)
-    if bundle['fingerprint'] != fingerprint or bundle['features'] != FEATURES:
-        raise RuntimeError('Form-compatible model needs retraining.')
-    X = profile_features(p)
-    performance, risk = bundle['performance'], bundle['risk']
-    result = str(performance.predict(X)[0])
-    risk_result = str(risk.predict(X)[0])
-    prob = float(performance.predict_proba(X)[0][list(performance.classes_).index(result)])
-    risk_prob = float(risk.predict_proba(X)[0][list(risk.classes_).index('At Risk')])
-    return dict(predicted_result=result, risk_prediction=risk_result,
-                risk_level='High' if risk_result == 'At Risk' else 'Low',
-                confidence=prob, risk_probability=risk_prob, cutoff_day=cutoff,
-                note='Estimate from the five-feature profile model; not a guaranteed result. Probabilities are not calibrated.')
+    result = predict_performance(
+        submitted_assignments=p['submitted_assignments'],
+        missed_assignments=p['missed_assignments'],
+        platform_activity=p['platform_activity'],
+        previous_attempts=p['previous_attempts'],
+    )
+    if result.get('error'):
+        raise RuntimeError(result['error'])
+    result['cutoff_day'] = cutoff
+    result['self_reported_average_score'] = p['average_score']
+    result['note'] = (
+        'Regression estimate from the activity fields. The self-reported average '
+        'is not the prediction. This is not a guaranteed result.'
+    )
+    return result
 
 
 def recommendations(p):

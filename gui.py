@@ -1092,6 +1092,21 @@ function render(data){
   }
   else if(a&&typeof a==='object')b.textContent=formatRecords(a);
   else b.textContent=typeof a==='string'?a:'No answer was returned.';
+  if(typeof data.predicted_score==='number'){
+    const metric=node('div','metric');
+    metric.append(node('span','','Predicted score'),node('strong','',data.predicted_score.toFixed(1)+' / 100'));
+    b.prepend(metric);
+  }
+  if(Array.isArray(data.logs)&&data.logs.length){
+    const details=node('details');
+    details.append(node('summary','','Agent log ('+data.iterations+' iterations)'));
+    const lines=data.logs.map(entry=>{
+      const output=entry.tool_output?JSON.stringify(entry.tool_output):'';
+      return 'Iteration '+entry.iteration+' · '+entry.action+(entry.tool_input?'\nInput: '+JSON.stringify(entry.tool_input):'')+(output?'\nOutput: '+output:'');
+    });
+    details.append(node('pre','',lines.join('\n\n')));
+    b.append(details);
+  }
   if(data.sources?.length){
     const s=node('div','sources','Sources');
     data.sources.forEach(x=>s.append(node('span','tag',x)));
@@ -1105,7 +1120,7 @@ function showForm(cutoff){
   removeForm();
   formCard=node('form','formcard');
   formCard.noValidate=true;
-  formCard.append(node('h3','','Your academic profile'),node('p','',`Please enter your actual data as of day ${cutoff} of your course. Fields marked * are required. This form uses a separate model trained on the matching fields.`));
+  formCard.append(node('h3','','Your academic profile'),node('p','',`Please enter your actual data as of day ${cutoff} of your course. Fields marked * are required. The regression model uses the activity fields to predict a score out of 100.`));
   const fields=node('div','fields');
   for(const [key,label,type,min,max,required,hint] of schema){
     const f=node('div','field'),l=node('label','',label+(required?' *':''));

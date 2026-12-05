@@ -32,6 +32,21 @@ def load_artifacts():
 
 
 def predict_student(student_id, code_module=None, code_presentation=None):
+    """Graded prediction: a numeric score from 0 to 100, not a class label."""
+    from regression import predict_performance
+
+    result = predict_performance(
+        student_id=student_id,
+        module=code_module,
+        presentation=code_presentation,
+    )
+    if isinstance(result, dict) and result.get("error"):
+        raise ValueError(result["error"])
+    return result
+
+
+def predict_student_class(student_id, code_module=None, code_presentation=None):
+    """Older four-class model. Not used by the LangGraph agent."""
     model, risk_model, info, data = load_artifacts()
     selected = data[data.id_student.eq(int(student_id))]
     if code_module:

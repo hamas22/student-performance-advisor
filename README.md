@@ -4,11 +4,10 @@ A local academic advising chatbot integrating machine learning, document retriev
 
 ## Features
 
-- **Academic performance prediction:** Distinction, Pass, Fail, or Withdrawn.
-- **Academic risk prediction:** At Risk or Not At Risk.
-- **Personalized advice:** based on student activity and assessment information.
-- **Study-material search:** ChromaDB embeddings and extractive retrieval (no paid LLM API required).
-- **Knowledge graph:** Neo4j AuraDB for example course prerequisites and relationships.
+- **Academic performance prediction:** regression score from 0 to 100.
+- **LangGraph agent:** local Ollama model chooses the regression tool, ChromaDB, or Neo4j, with at most five iterations.
+- **Study-material search:** ChromaDB embeddings and extractive retrieval.
+- **Knowledge graph:** Neo4j courses, topics, prerequisites, and learning resources.
 - **Student profiles:** conditional form, session context, and local SQLite persistence.
 - **Web interface:** Flask, HTML, CSS and JavaScript; no separate frontend build required.
 
@@ -21,6 +20,7 @@ Follow these steps in order on your own computer. All commands must be executed 
 - Python **3.12** ([download](https://www.python.org/downloads/)).
 - Git and [Git LFS](https://git-lfs.com/) for the large OULAD CSV files.
 - A free Neo4j AuraDB instance (for the course knowledge graph).
+- [Ollama](https://ollama.com/) with the local model used by the agent: `ollama pull qwen3.5:4b`.
 - Internet access for Neo4j and the initial ChromaDB embedding model download.
 
 ### Step 2 — Clone or open the project
@@ -129,6 +129,8 @@ models/
   risk_model.pkl
   model_info.json
   profile_models.pkl
+  regression_model.pkl
+  regression_info.json
 ```
 
 **macOS / Linux**
@@ -156,6 +158,7 @@ Do this only when the saved main models or processed data are missing, incompati
 ```bash
 ./.venv/bin/python train.py --cutoff 224 --use-score-proxy --selection-metric accuracy
 ./.venv/bin/python train_profile.py
+./.venv/bin/python train_regression.py
 ```
 
 **Windows (PowerShell)**
@@ -163,6 +166,7 @@ Do this only when the saved main models or processed data are missing, incompati
 ```powershell
 .\.venv\Scripts\python.exe train.py --cutoff 224 --use-score-proxy --selection-metric accuracy
 .\.venv\Scripts\python.exe train_profile.py
+.\.venv\Scripts\python.exe train_regression.py
 ```
 
 Wait for the first command to finish successfully before running the second. If only `profile_models.pkl` is missing or incompatible, run **only** `train_profile.py` using the corresponding interpreter. It uses the processed data and model metadata without replacing the main models.
@@ -279,13 +283,18 @@ Open [http://127.0.0.1:5001/gui](http://127.0.0.1:5001/gui). No reinstall or ret
 
 ```mermaid
 flowchart TD
-    A[Student web chatbot] --> B[Flask API]
-    B --> C[Student context and rule-based routing]
-    C --> D[Performance and risk models]
-    C --> E[ChromaDB study materials]
-    C --> F[Neo4j course relationships]
-    C --> G[Student analytics and SQLite]
+    A[Student question] --> B[LLM node]
+    B -->|tool call| C[Tool node]
+    B -->|final answer or ask user| D[End]
+    C -->|iteration under 5| B
+    C -->|iteration 5 used| E[Final answer: found and unresolved]
+    E --> D
+    C --> F[Regression model]
+    C --> G[ChromaDB study materials]
+    C --> H[Neo4j courses, topics, prerequisites, resources]
 ```
+
+The graph state stores the messages, the tool results, and `iteration_count`. Each visit to the LLM node counts as one iteration. The agent stops early when the collected tool results are enough, and it does not make five fixed tool calls. Tool results go back to the LLM as JSON. Every iteration is logged with its number, action, tool input, and tool output. The latest run is written to `logs/latest_agent_run.json`.
 
 ## Project structure
 
@@ -293,13 +302,15 @@ flowchart TD
 student-performance-advisor/
 ├── app.py                  # Flask API
 ├── gui.py                  # Student-facing web interface and startup
-├── agent.py                # Rule-based routing
-├── student_chat.py         # Personal/general conversation logic
+├── agent.py                # LangGraph agent, tools, and iteration loop
+├── student_chat.py         # Chat API and student context
 ├── student_profiles.py     # Profile validation, persistence and prediction
-├── train.py                # Main model training and feature engineering
+├── train.py                # Feature engineering and earlier classification models
+├── train_regression.py     # Regression model for the agent tool
+├── regression.py           # Score prediction function
 ├── train_profile.py        # Separate form-compatible model training
 ├── model_utils.py          # Model adapters and ensembles
-├── predict.py              # Existing-student prediction
+├── predict.py              # Earlier classification prediction helper
 ├── database.py             # Historical student analytics
 ├── rag.py                  # Document retrieval using ChromaDB
 ├── graph.py                # Neo4j graph operations
@@ -340,7 +351,7 @@ Previously reported grouped holdout results from development at cutoff day 224 (
 | New-student performance (five-feature form model) | 76.02% |
 | New-student academic risk (five-feature form model) | 87.85% |
 
-Check the actual saved evaluation metadata and training logs for the run you distribute. The models address different tasks and cohorts. At day 224 the prediction is late in a course, not an early-warning benchmark; students already withdrawn are excluded. Withdrawal recall was zero in the reported main four-class test. Score availability uses submission dates as a proxy; actual grade release dates are not known. Model probabilities are not calibrated. Attendance, study hours and subject names are not trained prediction features in the new-student model. The system uses rule-based routing and extractive retrieval over a small corpus, so abbreviations or unfamiliar phrasing may not be understood. The example graph is not a mapping of anonymized OULAD modules. This is an academic prototype, not an authenticated production student portal or an automated academic decision system.
+Check the actual saved evaluation metadata and training logs for the run you distribute. The models address different tasks and cohorts. At day 224 the prediction is late in a course, not an early-warning benchmark; students already withdrawn are excluded. Withdrawal recall was zero in the reported main four-class test. Score availability uses submission dates as a proxy; actual grade release dates are not known. Model probabilities are not calibrated. Attendance, study hours and subject names are not trained prediction features in the new-student model. The graded prediction path is the regression model in `regression_model.pkl`. Older classification artifacts remain in `models/` from earlier experiments. The agent uses a local Ollama model over a small document corpus, so an unfamiliar course name may be rejected by the graph tool. Set `OLLAMA_MODEL` in `.env` if you pull a different local model. The example graph is not a mapping of anonymized OULAD modules. This is an academic prototype, not an authenticated production student portal or an automated academic decision system.
 
 ## Troubleshooting
 

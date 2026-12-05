@@ -1,3 +1,10 @@
+"""Prepare OULAD features and train the graded regression model.
+
+Running this file with no arguments predicts a numeric average assessment
+score from 0 to 100 and saves models/regression_model.pkl. The older
+classification fit is optional (--task classification) and is not the model
+the LangGraph agent calls.
+"""
 import argparse
 import json
 from pathlib import Path
@@ -287,10 +294,15 @@ def train_model(cutoff=56, use_scores=False, selection_metric='accuracy'):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
+    parser.add_argument('--task', choices=['regression', 'classification'], default='regression')
     parser.add_argument('--cutoff', type=int, default=56)
     parser.add_argument('--use-score-proxy', action='store_true')
     parser.add_argument('--selection-metric', choices=['accuracy', 'macro_f1', 'weighted_f1', 'balanced_accuracy'], default='accuracy')
     args = parser.parse_args()
-    if not 0 <= args.cutoff <= 240:
-        parser.error('Use a cutoff between 0 and 240 days; later days may no longer be prospective.')
-    train_model(args.cutoff, args.use_score_proxy, args.selection_metric)
+    if args.task == 'regression':
+        from train_regression import train
+        train()
+    else:
+        if not 0 <= args.cutoff <= 240:
+            parser.error('Use a cutoff between 0 and 240 days; later days may no longer be prospective.')
+        train_model(args.cutoff, args.use_score_proxy, args.selection_metric)
