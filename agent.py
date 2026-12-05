@@ -32,6 +32,7 @@ COURSES = [
 ]
 TOOL_NAMES = {
     "predict_academic_performance",
+    "compare_study_scenarios",
     "search_study_materials",
     "query_course_graph",
 }
@@ -40,6 +41,7 @@ SYSTEM_PROMPT = """You are the Student Performance Advisor. You choose the next 
 
 Tools:
 - predict_academic_performance: regression model. It returns a predicted academic score from 0 to 100. Use it when the user asks for a mark, percentage, score, or academic performance. Pass only numbers that appear in the user message or the known student context. Use -1 for any number you do not know, and an empty string for an unknown student_id. If the student_id and the activity numbers are all unknown, ask the user for them and do not call this tool.
+- compare_study_scenarios: regression comparison of the current numbers with one hypothetical change, such as submitting more work or missing fewer assignments. Use it only when the user asks what would happen if something changed. Both scores are model estimates. Say clearly that the alternative is an assumption, not a result that already happened.
 - search_study_materials: ChromaDB search over study guides and learning strategies. Use it for explanations, study advice, and learning materials.
 - query_course_graph: Neo4j graph of courses, topics, prerequisites, and learning resources. The course must be Python, Statistics, Linear Algebra, Machine Learning, or Deep Learning. info must be prerequisites, topics, resources, or related.
 
@@ -118,6 +120,69 @@ def predict_academic_performance(
     return json.dumps(result)
 
 
+def compare_study_scenarios(
+    submitted_assignments: float = -1,
+    missed_assignments: float = -1,
+    platform_activity: float = -1,
+    previous_attempts: float = -1,
+    alternative_submitted_assignments: float = -1,
+    alternative_missed_assignments: float = -1,
+    alternative_platform_activity: float = -1,
+    alternative_previous_attempts: float = -1,
+) -> str:
+    """Compare the current regression score with one hypothetical study scenario.
+
+    The alternative numbers are assumptions. They are not something that has
+    already happened, and neither score is a guaranteed result.
+    """
+    current_values = {
+        "submitted_assignments": submitted_assignments,
+        "missed_assignments": missed_assignments,
+        "platform_activity": platform_activity,
+        "previous_attempts": previous_attempts,
+    }
+    alternative_values = {
+        "submitted_assignments": alternative_submitted_assignments,
+        "missed_assignments": alternative_missed_assignments,
+        "platform_activity": alternative_platform_activity,
+        "previous_attempts": alternative_previous_attempts,
+    }
+    parsed = {}
+    for label, values in (("current", current_values), ("hypothetical", alternative_values)):
+        parsed[label] = {}
+        for name, value in values.items():
+            number = _optional_number(value)
+            if number == "invalid" or number is None:
+                return json.dumps({
+                    "error": f"Provide every {label} activity number. Unknown values cannot be compared.",
+                })
+            parsed[label][name] = number
+    try:
+        current = predict_performance(**parsed["current"])
+        hypothetical = predict_performance(**parsed["hypothetical"])
+    except FileNotFoundError:
+        return json.dumps({"error": "The regression model is unavailable."})
+    except Exception:
+        return json.dumps({"error": "The scenario comparison failed."})
+    if current.get("error") or hypothetical.get("error"):
+        return json.dumps({"error": current.get("error") or hypothetical.get("error")})
+    difference = round(hypothetical["predicted_score"] - current["predicted_score"], 2)
+    return json.dumps({
+        "current_score": current["predicted_score"],
+        "hypothetical_score": hypothetical["predicted_score"],
+        "difference": difference,
+        "scale": "0-100",
+        "hypothetical": True,
+        "current_inputs": parsed["current"],
+        "hypothetical_inputs": parsed["hypothetical"],
+        "note": (
+            "The hypothetical score assumes the alternative inputs. "
+            "It is a model estimate, not a result that has already happened "
+            "and not a guaranteed outcome."
+        ),
+    })
+
+
 def search_study_materials(query: str) -> str:
     """Retrieve study-guide passages from ChromaDB for a learning topic or question."""
     query = (query or "").strip()
@@ -168,6 +233,7 @@ def query_course_graph(course: str, info: str) -> str:
 
 TOOL_FUNCTIONS = {
     "predict_academic_performance": predict_academic_performance,
+    "compare_study_scenarios": compare_study_scenarios,
     "search_study_materials": search_study_materials,
     "query_course_graph": query_course_graph,
 }
