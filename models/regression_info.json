@@ -1,0 +1,24 @@
+{
+  "task": "regression",
+  "target": "average_score",
+  "scale": "0-100",
+  "model_name": "HistGradientBoostingRegressor",
+  "features": [
+    "num_of_prev_attempts",
+    "studied_credits",
+    "assessment_count",
+    "submitted_due",
+    "late_submissions",
+    "missed_assessments",
+    "submission_rate",
+    "vle_clicks",
+    "active_days",
+    "activity_rate",
+    "days_since_last_activity"
+  ],
+  "rows": 21157,
+  "test_rows": 4232,
+  "mae": 9.2811,
+  "r2": 0.307,
+  "note": "Estimate of average assessment score. Not a guaranteed final mark."
+}

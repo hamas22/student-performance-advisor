@@ -1,0 +1,18 @@
+{
+  "question": "Estimate my final percentage out of 100.",
+  "context": null,
+  "answer": "To estimate your final percentage, I need some information about your academic activity:\n\n*   How many assignments have you submitted?\n*   How many assignments have you missed?\n*   What is your platform activity score?\n*   How many previous attempts do you have?\n\nPlease provide these numbers so I can calculate your predicted performance.",
+  "logs": [
+    {
+      "iteration": 1,
+      "reasoning": "To estimate your final percentage, I need some information about your academic activity:\n\n*   How many assignments have you submitted?\n*   How many assignments have you missed?\n*   What is your platform activity score?\n*   How many previous attempts do you have?\n\nPlease provide these numbers so I can calculate your predicted performance.",
+      "action": "ask_user",
+      "tool_input": null,
+      "tool_output": null
+    }
+  ],
+  "iteration_count": 1,
+  "predicted_score": null,
+  "sources": [],
+  "asked_for_input": true
+}

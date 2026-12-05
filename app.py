@@ -4,8 +4,7 @@ from dotenv import load_dotenv
 from pathlib import Path
 load_dotenv(Path(__file__).resolve().parent / ".env")
 
-from agent import execute_question, classify_question
-from predict import predict_student
+from regression import predict_performance
 from rag import ingest_documents
 from graph import KnowledgeGraph
 
@@ -65,11 +64,14 @@ def predict():
 
     try:
 
-        result = predict_student(
+        result = predict_performance(
             student_id=student_id,
-            code_module=body.get("module"),
-            code_presentation=body.get("presentation")
+            module=body.get("module"),
+            presentation=body.get("presentation"),
         )
+
+        if isinstance(result, dict) and result.get("error"):
+            return jsonify(result), 400
 
         return jsonify(result), 200
 

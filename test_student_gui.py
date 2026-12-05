@@ -33,19 +33,35 @@ def test_initial_screen(client):
     assert client.get('/').is_json
 
 
+def agent_result(**overrides):
+    result = {
+        'answer': 'Python functions',
+        'sources': ['python.txt'],
+        'logs': [{'iteration': 1, 'action': 'final_answer', 'tool_input': None, 'tool_output': None}],
+        'iteration_count': 1,
+        'predicted_score': None,
+        'asked_for_input': False,
+    }
+    result.update(overrides)
+    return result
+
+
 def test_general_rag_without_profile(client,monkeypatch):
-    monkeypatch.setattr(agent,'search_documents',lambda q:{'answer':'Python functions','sources':['python.txt']})
+    monkeypatch.setattr(agent,'run_agent',lambda question, context=None: agent_result())
     r=client.post('/chat',json={'question':'Find study materials about Python'}).json
-    assert r['answer']=='Python functions' and not r.get('needs_profile')
+    assert r['answer']=='Python functions' and r['route']=='LangGraph' and not r.get('needs_profile')
 
 
 def test_graph_without_profile(client,monkeypatch):
-    monkeypatch.setattr(agent,'execute_question',lambda *a,**k:{'answer':{'prerequisites':[]}})
+    monkeypatch.setattr(agent,'run_agent',lambda question, context=None: agent_result(answer='Prerequisites for Machine Learning: Python', sources=[]))
     r=client.post('/chat',json={'question':'What are the prerequisites for Machine Learning?'}).json
-    assert 'prerequisites' in r['answer'] and not r.get('needs_profile')
+    assert 'prerequisites' in r['answer'].lower() and not r.get('needs_profile')
 
 
-def test_form_only_when_needed(client):
+def test_form_only_when_needed(client,monkeypatch):
+    monkeypatch.setattr(agent,'run_agent',lambda question, context=None: agent_result(
+        answer='Please provide your submitted assignments, missed assignments, platform activity, and previous attempts.',
+        asked_for_input=True, sources=[]))
     for q in ['Predict my academic performance','What is my academic risk?','Why is my performance low?','How can I improve my performance?','Show my assessment history','What is my average score?','Am I at risk?']:
         r=client.post('/chat',json={'question':q}); assert r.status_code==200 and r.json['needs_profile']
 
@@ -56,34 +72,38 @@ def test_profile_validation(client):
 
 
 def test_save_reuse_load(client,monkeypatch):
-    monkeypatch.setattr(p,'predict_profile',lambda profile:{'predicted_result':'Pass','risk_level':'Low'})
+    seen=[]
+    monkeypatch.setattr(agent,'run_agent',lambda question, context=None: seen.append(context) or agent_result(answer='Predicted score is 70.0', predicted_score=70.0, sources=[]))
     r=client.post('/student/profile',json=valid()); assert r.status_code==201
     sid=r.json['profile_context']['student_id']; assert p.load_profile(sid)['average_score']==70
-    r=client.post('/chat',json={'question':'Predict my performance'}); assert r.json['answer']['predicted_result']=='Pass'
-    r=client.post('/chat',json={'question':'What is my average score?'}); assert r.json['answer']['average_score']==70
+    r=client.post('/chat',json={'question':'Predict my performance'}); assert r.json['predicted_score']==70.0
+    assert seen[-1]['submitted_assignments']==4 and seen[-1]['course']=='Data Science'
     client.post('/student/session/clear'); assert client.get('/student/session').json['profile_context'] is None
     assert client.post('/student/load',json={'student_id':sid}).status_code==200
-    assert client.post('/chat',json={'question':'What is my academic risk?'}).json['answer']['risk_level']=='Low'
+    assert client.post('/chat',json={'question':'Predict my performance'}).json['predicted_score']==70.0
 
 
 def test_existing_enrollment(client,monkeypatch):
     monkeypatch.setattr(student_chat,'select_student',lambda *a:pd.DataFrame([{'code_module':'AAA','code_presentation':'2013J'}]))
     r=client.post('/student/load',json={'student_id':'123'}); assert r.status_code==200 and r.json['profile_context']['module']=='AAA'
-    monkeypatch.setattr(agent,'execute_question',lambda *a:{'answer':{'predicted_result':'Pass'}})
-    assert client.post('/chat',json={'question':'Predict my academic performance'}).json['answer']['predicted_result']=='Pass'
+    seen=[]
+    monkeypatch.setattr(agent,'run_agent',lambda question, context=None: seen.append(context) or agent_result(answer='Predicted score is 81.0', predicted_score=81.0, sources=[]))
+    assert client.post('/chat',json={'question':'Predict my academic performance'}).json['predicted_score']==81.0
+    assert seen[-1]['student_id']=='123' and seen[-1]['module']=='AAA'
 
 
 def test_unavailable_services(client,monkeypatch):
     def fail(*a,**k): raise RuntimeError('private exception')
-    monkeypatch.setattr(agent,'search_documents',fail); monkeypatch.setattr(agent,'execute_question',fail)
+    monkeypatch.setattr(agent,'run_agent',fail)
     for q in ['Find study materials about Python','What are the prerequisites for Machine Learning?']:
         r=client.post('/chat',json={'question':q}); assert r.status_code==503 and 'private exception' not in r.json['error']
-    client.post('/student/profile',json=valid()); monkeypatch.setattr(p,'predict_profile',fail)
-    r=client.post('/chat',json={'question':'Predict my performance'}); assert r.status_code==503 and 'prediction service' in r.json['error']
+    client.post('/student/profile',json=valid())
+    r=client.post('/chat',json={'question':'Predict my performance'}); assert r.status_code==503 and 'private exception' not in r.json['error']
 
 
-def test_unknown_and_empty(client):
-    assert client.post('/chat',json={'question':'Tell me about the weather'}).json['answer']==student_chat.UNKNOWN
+def test_unknown_and_empty(client,monkeypatch):
+    monkeypatch.setattr(agent,'run_agent',lambda question, context=None: agent_result(answer='I can help with academic performance, study materials, and course relationships.', sources=[]))
+    assert 'academic performance' in client.post('/chat',json={'question':'Tell me about the weather'}).json['answer']
     assert client.post('/chat',json={'question':' '}).status_code==400
 
 
@@ -104,12 +124,8 @@ def test_subject_does_not_change_prediction_features(client):
     pd.testing.assert_frame_equal(p.profile_features(a),p.profile_features(b))
 
 def test_subject_used_for_study_materials(client,monkeypatch):
-    monkeypatch.setattr(p,'predict_profile',lambda profile:{'predicted_result':'Pass'})
-    queries=[]
-    def search(q):
-        queries.append(q)
-        return {'answer':'Python materials','sources':['python.txt']}
-    monkeypatch.setattr(agent,'search_documents',search)
+    seen=[]
+    monkeypatch.setattr(agent,'run_agent',lambda question, context=None: seen.append(context) or agent_result(answer='Review the Python study guide.', sources=['python_basics.txt']))
     assert client.post('/student/profile',json={**valid(),'course':'Python'}).status_code==201
     r=client.post('/chat',json={'question':'Why is my performance low and which materials should I review?'})
-    assert r.status_code==200 and queries==['Study materials about Python']
+    assert r.status_code==200 and seen[-1]['course']=='Python' and r.json['sources']==['python_basics.txt']

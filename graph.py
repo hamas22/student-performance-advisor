@@ -85,6 +85,18 @@ class KnowledgeGraph:
             """,
 
             """
+            CREATE CONSTRAINT topic_name IF NOT EXISTS
+            FOR (t:Topic)
+            REQUIRE t.name IS UNIQUE
+            """,
+
+            """
+            CREATE CONSTRAINT resource_name IF NOT EXISTS
+            FOR (r:Resource)
+            REQUIRE r.name IS UNIQUE
+            """,
+
+            """
             MERGE (python:Course {name: 'Python'})
             MERGE (statistics:Course {name: 'Statistics'})
             MERGE (linear:Course {name: 'Linear Algebra'})
@@ -99,6 +111,28 @@ class KnowledgeGraph:
 
             MERGE (python)-[:RELATED_TO]->(statistics)
             MERGE (statistics)-[:RELATED_TO]->(linear)
+
+            MERGE (functions:Topic {name: 'Functions'})
+            MERGE (descriptive:Topic {name: 'Descriptive Statistics'})
+            MERGE (supervised:Topic {name: 'Supervised Learning'})
+            MERGE (evaluation:Topic {name: 'Model Evaluation'})
+            MERGE (networks:Topic {name: 'Neural Networks'})
+
+            MERGE (python)-[:COVERS]->(functions)
+            MERGE (statistics)-[:COVERS]->(descriptive)
+            MERGE (ml)-[:COVERS]->(supervised)
+            MERGE (ml)-[:COVERS]->(evaluation)
+            MERGE (dl)-[:COVERS]->(networks)
+
+            MERGE (py_basics:Resource {name: 'python_basics.txt', kind: 'study guide'})
+            MERGE (py_functions:Resource {name: 'python_functions.txt', kind: 'study guide'})
+            MERGE (stats_doc:Resource {name: 'statistics.txt', kind: 'study guide'})
+            MERGE (ml_doc:Resource {name: 'machine_learning.txt', kind: 'study guide'})
+
+            MERGE (py_basics)-[:SUPPORTS]->(python)
+            MERGE (py_functions)-[:SUPPORTS]->(python)
+            MERGE (stats_doc)-[:SUPPORTS]->(statistics)
+            MERGE (ml_doc)-[:SUPPORTS]->(ml)
             """
         ]
 
@@ -151,6 +185,64 @@ class KnowledgeGraph:
             )
 
             return [record["course"] for record in result]
+
+    def get_topics(self, course_name):
+
+        if not self.driver:
+            self.connect()
+
+        query = """
+        MATCH (course:Course {name: $name})-[:COVERS]->(topic:Topic)
+        RETURN topic.name AS topic
+        ORDER BY topic.name
+        """
+
+        with self.driver.session() as session:
+            result = session.run(query, name=course_name)
+            return [record["topic"] for record in result]
+
+    def get_resources(self, course_name):
+
+        if not self.driver:
+            self.connect()
+
+        query = """
+        MATCH (resource:Resource)-[:SUPPORTS]->(course:Course {name: $name})
+        RETURN resource.name AS resource, resource.kind AS kind
+        ORDER BY resource.name
+        """
+
+        with self.driver.session() as session:
+            result = session.run(query, name=course_name)
+            return [dict(record) for record in result]
+
+    def query_course(self, course_name, info):
+
+        kind = (info or "").strip().lower()
+        if kind in ("prerequisite", "prerequisites"):
+            return {
+                "course": course_name,
+                "prerequisites": self.get_prerequisites(course_name),
+            }
+        if kind in ("related", "related courses", "related_courses"):
+            return {
+                "course": course_name,
+                "related_courses": self.get_related_courses(course_name),
+            }
+        if kind in ("topic", "topics"):
+            return {
+                "course": course_name,
+                "topics": self.get_topics(course_name),
+            }
+        if kind in ("resource", "resources", "learning resources"):
+            return {
+                "course": course_name,
+                "resources": self.get_resources(course_name),
+            }
+        return {
+            "error": "info must be prerequisites, topics, resources, or related.",
+            "course": course_name,
+        }
 
 
 if __name__ == "__main__":
