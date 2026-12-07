@@ -35,8 +35,6 @@ def validate_profile(body):
         errors['course'] = 'Use no more than 100 characters for the subject name.'
     fields = {
         'average_score': (False, 100, True),
-        'attendance_percentage': (False, 100, False),
-        'study_hours_per_week': (False, 168, False),
         'submitted_assignments': (True, 1000, True),
         'missed_assignments': (True, 1000, True),
         'platform_activity': (True, 10000000, True),
@@ -91,8 +89,8 @@ def connect():
 
 
 _PROFILE_KEYS = [
-    'full_name', 'course', 'average_score', 'attendance_percentage',
-    'study_hours_per_week', 'submitted_assignments', 'missed_assignments',
+    'full_name', 'course', 'average_score',
+    'submitted_assignments', 'missed_assignments',
     'platform_activity', 'previous_attempts', 'cutoff_day', 'model_fingerprint',
 ]
 
@@ -177,8 +175,6 @@ def recommendations(p):
         items.append('Check missed assignments and deadlines with your tutor.')
     if p['platform_activity'] == 0:
         items.append('Start using the online course materials regularly.')
-    if p.get('attendance_percentage') is not None and p['attendance_percentage'] < 75:
-        items.append('Discuss attendance barriers and a feasible attendance plan with your tutor.')
-    if p.get('study_hours_per_week') is not None and p['study_hours_per_week'] < 5:
-        items.append('Try a manageable weekly study schedule, adjusted to your course workload.')
+    if p['previous_attempts'] > 2:
+        items.append('Focus on completing this attempt — a high number of previous attempts is affecting your predicted score.')
     return items or ['Maintain a consistent study schedule and review feedback from your assessments.']
