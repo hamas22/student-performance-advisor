@@ -1,0 +1,19 @@
+{
+  "users": [
+    {
+      "user_id": "13983256-cb63-44ee-a577-4df50898cbad",
+      "email": "student@gmail.com",
+      "password_hash": "pbkdf2_sha256$a99d5191638dc2da26216a87a269973e$7ea5d37f342d35bb8d51d2546af7e7c6700d764da2504ab58cba76147d1d343a"
+    },
+    {
+      "user_id": "241dfd09-8461-4cc2-a537-1e1e8d002111",
+      "email": "rawan@gmail.com",
+      "password_hash": "pbkdf2_sha256$4f7807911854f619a78629d4d81a9f56$0493df3df6637d82650d06d441c266669337ed10a8bab56d6d342d3c37feca26"
+    },
+    {
+      "user_id": "2f619869-3c7c-4cd1-89f6-1d291ffe24b6",
+      "email": "std@gmail.com",
+      "password_hash": "pbkdf2_sha256$16f07a6d9ed18b9810e0d47895938aa3$346e12e4d5d81267d0d451e872f574f1a9011457b93b9954061aa87402909eb6"
+    }
+  ]
+}

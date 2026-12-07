@@ -1,0 +1,15 @@
+STUDY HOURS -> score: None
+
+answer: My prediction model cannot answer that. It only uses four numbers: assignments submitted, assignments missed, platform activity, and previous attempts. Study hours, attendance, and other habits are not inputs, so changing them does not change the pre
+
+VALID WHAT-IF -> score: None
+
+answer: If you increase your platform activity to 50 and miss no assignments, your predicted score would decrease by 2.38 points. The hypothetical score is 59.55, which is 2.38 points lower than your current score of 61.93. This is an estimate based on the model, not a guaranteed outcome.
+
+tools used: ['compare_study_scenarios']
+
+PLAIN PREDICT -> score: 61.93
+
+answer: Based on the provided information, your predicted academic performance is 61.93 out of 100. This score is an estimate and not a guaranteed final mark. It's important to remember that academic performa
+
+tools used: ['predict_academic_performance']

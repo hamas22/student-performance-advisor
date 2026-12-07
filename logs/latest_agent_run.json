@@ -1,7 +1,13 @@
 {
-  "question": "I submitted 4 assignments, missed 2, have 100 platform clicks, and 1 previous attempt. What score do I get, and what if I instead submit 8, miss 0, and have 500 clicks?",
-  "context": null,
-  "answer": "Based on the model predictions:\n\n*   With **4 submitted assignments**, **2 missed**, and **100 platform clicks**, your predicted score is **63.26**.\n*   If you instead submit **8 assignments**, miss **0**, and have **500 clicks**, your predicted score would be **76.92**.\n\nPlease note that these are estimates of your average assessment score and not guaranteed final marks.",
+  "question": "Predict my academic performance",
+  "context": {
+    "submitted_assignments": 8,
+    "missed_assignments": 0,
+    "platform_activity": 5,
+    "previous_attempts": 7,
+    "course": "IS"
+  },
+  "answer": "Based on the provided information, your predicted academic performance is 69.29 out of 100. This score is an estimate and not a guaranteed final mark.",
   "logs": [
     {
       "iteration": 1,
@@ -11,19 +17,10 @@
         {
           "tool": "predict_academic_performance",
           "input": {
-            "submitted_assignments": 4,
-            "missed_assignments": 2,
-            "platform_activity": 100,
-            "previous_attempts": 1
-          }
-        },
-        {
-          "tool": "predict_academic_performance",
-          "input": {
             "submitted_assignments": 8,
             "missed_assignments": 0,
-            "platform_activity": 500,
-            "previous_attempts": 1
+            "platform_activity": 5,
+            "previous_attempts": 7
           }
         }
       ],
@@ -31,45 +28,13 @@
         {
           "tool": "predict_academic_performance",
           "input": {
-            "submitted_assignments": 4,
-            "missed_assignments": 2,
-            "platform_activity": 100,
-            "previous_attempts": 1
-          },
-          "output": {
-            "predicted_score": 63.26,
-            "scale": "0-100",
-            "target": "average_score",
-            "model_name": "HistGradientBoostingRegressor",
-            "source": "manual_features",
-            "features_provided": {
-              "submitted_assignments": 4.0,
-              "missed_assignments": 2.0,
-              "platform_activity": 100.0,
-              "previous_attempts": 1.0
-            },
-            "features_imputed": [
-              "studied_credits",
-              "late_submissions",
-              "submission_rate",
-              "active_days",
-              "activity_rate",
-              "days_since_last_activity"
-            ],
-            "test_mae": 9.2811,
-            "note": "Estimate of average assessment score. Not a guaranteed final mark."
-          }
-        },
-        {
-          "tool": "predict_academic_performance",
-          "input": {
             "submitted_assignments": 8,
             "missed_assignments": 0,
-            "platform_activity": 500,
-            "previous_attempts": 1
+            "platform_activity": 5,
+            "previous_attempts": 7
           },
           "output": {
-            "predicted_score": 76.92,
+            "predicted_score": 69.29,
             "scale": "0-100",
             "target": "average_score",
             "model_name": "HistGradientBoostingRegressor",
@@ -77,8 +42,8 @@
             "features_provided": {
               "submitted_assignments": 8.0,
               "missed_assignments": 0.0,
-              "platform_activity": 500.0,
-              "previous_attempts": 1.0
+              "platform_activity": 5.0,
+              "previous_attempts": 7.0
             },
             "features_imputed": [
               "studied_credits",
@@ -96,14 +61,14 @@
     },
     {
       "iteration": 2,
-      "reasoning": "Based on the model predictions:\n\n*   With **4 submitted assignments**, **2 missed**, and **100 platform clicks**, your predicted score is **63.26**.\n*   If you instead submit **8 assignments**, miss **0**, and have **500 clicks**, your predicted score would be **76.92**.\n\nPlease note that these are estimates of your average assessment score and not guaranteed final marks.",
+      "reasoning": "Based on the provided information, your predicted academic performance is 69.29 out of 100. This score is an estimate and not a guaranteed final mark.",
       "action": "final_answer",
       "tool_input": null,
       "tool_output": null
     }
   ],
   "iteration_count": 2,
-  "predicted_score": 76.92,
+  "predicted_score": 69.29,
   "sources": [],
   "asked_for_input": false
 }

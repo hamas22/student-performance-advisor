@@ -26,7 +26,11 @@ def home():
             "/chat",
             "/predict",
             "/rag/ingest",
-            "/graph/init"
+            "/graph/init",
+            "/auth/signup",
+            "/auth/login",
+            "/auth/logout",
+            "/auth/me"
         ]
     })
 
@@ -138,8 +142,10 @@ def graph_init():
 
 from student_chat import register_profile_routes
 from gui import register_gui, initialize_services
+from auth import register_auth
 
 register_profile_routes(app)
+register_auth(app)
 register_gui(app)
 
 

@@ -1,0 +1,11 @@
+﻿.\.venv\Scripts\python.exe : 
+C:\Users\rawan\AppData\Local\Programs\Python\Python311\python.exe: can't open 
+file 'E:\\student-performance-advisor\\_test_chat.py': [Errno 2] No such file 
+or directory
+At line:1 char:18
++ ... tart-Sleep 120; .\.venv\Scripts\python.exe _test_chat.py 2>&1 | Out-F ...
++                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (C:\Users\rawan\...le or directory 
+   :String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 

@@ -80,25 +80,61 @@ def connect():
         cutoff_day INTEGER NOT NULL, model_fingerprint TEXT NOT NULL,
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
         updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)''')
+    columns = {row[1] for row in con.execute('PRAGMA table_info(students)')}
+    if 'user_id' not in columns:
+        con.execute('ALTER TABLE students ADD COLUMN user_id TEXT')
+    con.execute(
+        'CREATE UNIQUE INDEX IF NOT EXISTS students_user_id ON students(user_id) WHERE user_id IS NOT NULL'
+    )
     con.commit()
     return con
 
 
-def save_profile(profile):
-    student_id = 'SPA-' + uuid.uuid4().hex
-    keys = ['full_name', 'course', 'average_score', 'attendance_percentage',
-            'study_hours_per_week', 'submitted_assignments', 'missed_assignments',
-            'platform_activity', 'previous_attempts', 'cutoff_day', 'model_fingerprint']
+_PROFILE_KEYS = [
+    'full_name', 'course', 'average_score', 'attendance_percentage',
+    'study_hours_per_week', 'submitted_assignments', 'missed_assignments',
+    'platform_activity', 'previous_attempts', 'cutoff_day', 'model_fingerprint',
+]
+
+
+def save_profile(profile, user_id):
+    """Save academic data for the logged-in account. The same account keeps one profile."""
+    user_id = str(user_id or '').strip()
+    if not user_id:
+        raise ValueError('user_id is required')
     with closing(connect()) as con, con:
-        con.execute('INSERT INTO students (student_id,' + ','.join(keys) + ') VALUES (' +
-                    ','.join('?' for _ in range(len(keys)+1)) + ')',
-                    [student_id] + [profile[k] for k in keys])
+        existing = con.execute(
+            'SELECT student_id FROM students WHERE user_id=?', (user_id,)
+        ).fetchone()
+        values = [profile[key] for key in _PROFILE_KEYS]
+        if existing:
+            assignments = ','.join(f'{key}=?' for key in _PROFILE_KEYS)
+            con.execute(
+                f'UPDATE students SET {assignments}, updated_at=CURRENT_TIMESTAMP WHERE user_id=?',
+                values + [user_id],
+            )
+            return existing['student_id']
+        student_id = 'SPA-' + uuid.uuid4().hex
+        columns = ['student_id', 'user_id', *_PROFILE_KEYS]
+        con.execute(
+            'INSERT INTO students (' + ','.join(columns) + ') VALUES (' +
+            ','.join('?' for _ in columns) + ')',
+            [student_id, user_id, *values],
+        )
     return student_id
 
 
 def load_profile(student_id):
     with closing(connect()) as con:
         row = con.execute('SELECT * FROM students WHERE student_id=?', (student_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def load_profile_for_user(user_id):
+    if not user_id:
+        return None
+    with closing(connect()) as con:
+        row = con.execute('SELECT * FROM students WHERE user_id=?', (str(user_id),)).fetchone()
     return dict(row) if row else None
 
 
