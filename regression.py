@@ -35,8 +35,13 @@ def load_model():
 def _student_row(student_id, module=None, presentation=None):
     if not DATA_PATH.exists():
         raise FileNotFoundError("Processed student data is missing.")
+    # Accept numeric strings only; anything else is treated as "no id provided"
+    try:
+        numeric_id = int(str(student_id).strip())
+    except (TypeError, ValueError):
+        raise ValueError(f"Student ID must be a number, got: {student_id!r}")
     data = pd.read_csv(DATA_PATH)
-    selected = data[data.id_student.eq(int(student_id))]
+    selected = data[data.id_student.eq(numeric_id)]
     if module:
         selected = selected[selected.code_module.eq(module)]
     if presentation:
@@ -61,6 +66,14 @@ def predict_performance(
     previous_attempts=None,
 ):
     """Return a regression estimate. Raises FileNotFoundError or ValueError for bad lookups."""
+    # Sanitize student_id: accept only digit strings or None
+    if student_id is not None:
+        s = str(student_id).strip()
+        import re as _re
+        if not _re.fullmatch(r"\d+", s):
+            student_id = None
+        else:
+            student_id = s
     model, info = load_model()
     features = info["features"]
     manual = {

@@ -36,21 +36,58 @@ TOOL_NAMES = {
     "search_study_materials",
     "query_course_graph",
 }
+PERSONAL_TOOLS = {
+    "predict_academic_performance",
+    "compare_study_scenarios",
+}
+
+NEED_PROFILE_ANSWER = (
+    "To answer this question about your own performance, I need your academic data first. "
+    "How many assignments have you submitted and missed, what is your platform activity, "
+    "and how many previous attempts do you have?"
+)
+
+UNKNOWN_FACTOR_ANSWER = (
+    "My prediction model cannot answer that. It only uses four numbers: assignments "
+    "submitted, assignments missed, platform activity, and previous attempts. Study "
+    "hours, attendance, and other habits are not inputs, so changing them does not "
+    "change the prediction. If your plan would change one of the four numbers, tell "
+    "me the new value and I will compare the two scores."
+)
+
+_HYPOTHETICAL_PATTERN = re.compile(
+    r"\b(what if|if i|suppose i|assuming i|will my|would my|were i|had i)\b",
+    re.IGNORECASE,
+)
+_KNOWN_FACTOR_WORDS = (
+    "assignment",
+    "activity",
+    "click",
+    "attempt",
+    "submit",
+    "submission",
+    "platform",
+    "vle",
+    "module",
+    "presentation",
+)
 
 SYSTEM_PROMPT = """You are the Student Performance Advisor. You choose the next action from the user's request and the tool results already collected.
 
 Tools:
-- predict_academic_performance: regression model. It returns a predicted academic score from 0 to 100. Use it when the user asks for a mark, percentage, score, or academic performance. Pass only numbers that appear in the user message or the known student context. Use -1 for any number you do not know, and an empty string for an unknown student_id. If the student_id and the activity numbers are all unknown, ask the user for them and do not call this tool.
-- compare_study_scenarios: regression comparison of the current numbers with one hypothetical change, such as submitting more work or missing fewer assignments. Use it only when the user asks what would happen if something changed. Both scores are model estimates. Say clearly that the alternative is an assumption, not a result that already happened.
-- search_study_materials: ChromaDB search over study guides and learning strategies. Use it for explanations, study advice, and learning materials.
-- query_course_graph: Neo4j graph of courses, topics, prerequisites, and learning resources. The course must be Python, Statistics, Linear Algebra, Machine Learning, or Deep Learning. info must be prerequisites, topics, resources, or related.
+- predict_academic_performance: regression model returning a predicted academic score 0-100. It takes exactly four numbers: submitted_assignments, missed_assignments, platform_activity, previous_attempts. There is NO student_id input for this tool — never invent, pass, or ask the user for a student ID. If a STUDENT CONTEXT block is present, read all four numbers from it and call this tool immediately — do NOT ask the user for numbers that are already in the context. Use -1 for any number genuinely absent.
+- compare_study_scenarios: compares the current score with one hypothetical scenario. Use only when the user asks what would happen if something changed. Both scores are estimates; say the alternative is an assumption.
+- search_study_materials: ChromaDB search over study guides. Use for explanations, study tips, and learning material.
+- query_course_graph: Neo4j graph of courses, topics, prerequisites, and resources. Course must be one of: Python, Statistics, Linear Algebra, Machine Learning, Deep Learning. info must be: prerequisites, topics, resources, or related.
 
 Rules:
-- One question can require several tools. After every tool result, decide whether another tool, a question to the user, or the final answer is needed.
+- If a STUDENT CONTEXT block is present, treat all its values as known inputs and use them directly.
+- Never ask the user for a student ID. The prediction tools work from the four activity numbers, and the chat supplies them from the logged-in student's profile.
+- When the user asks what would happen if one of the four numbers changed, call compare_study_scenarios with the current numbers from the context and the alternative numbers from the question. Do not call predict_academic_performance twice for a what-if.
+- The model has no other inputs. Never imply that study hours, attendance, or other habits changed a predicted score.
 - Stop as soon as the collected results answer the question. Do not make extra tool calls.
-- Scores, course lists, topics, resources, and document sources must come from tool JSON. If a tool returns an error, say that part is unavailable and do not call that tool again with the same input.
-- Do not invent numbers, course names, or sources.
-- If required student numbers or a course name are missing, ask a short question.
+- Scores, topics, resources, and sources must come from tool results. Do not invent values.
+- If numbers are genuinely missing (no context, user did not provide them), ask one short question.
 - Keep the final answer concise.
 """
 
@@ -76,23 +113,19 @@ def _optional_number(value):
 
 
 def predict_academic_performance(
-    student_id: str = "",
-    module: str = "",
-    presentation: str = "",
     submitted_assignments: float = -1,
     missed_assignments: float = -1,
     platform_activity: float = -1,
     previous_attempts: float = -1,
+    **_ignored,
 ) -> str:
     """Predict a numeric academic performance score from 0 to 100 with the regression model.
 
-    Use a real student_id when one is known. Otherwise pass submitted_assignments,
-    missed_assignments, platform_activity, and previous_attempts. Pass -1 for any
-    number that was not provided, and an empty string for an unknown id.
+    Pass the four activity numbers. Use -1 for any number not provided.
+    When a STUDENT CONTEXT block is present, read the numbers from it directly.
+    Any student_id argument from the caller is ignored; the model runs on the
+    four activity numbers only.
     """
-    student_id = "" if student_id is None else str(student_id).strip()
-    module = "" if module is None else str(module).strip()
-    presentation = "" if presentation is None else str(presentation).strip()
     numbers = {}
     for name, value in {
         "submitted_assignments": submitted_assignments,
@@ -106,9 +139,9 @@ def predict_academic_performance(
         numbers[name] = parsed
     try:
         result = predict_performance(
-            student_id=student_id or None,
-            module=module or None,
-            presentation=presentation or None,
+            student_id=None,
+            module=None,
+            presentation=None,
             **numbers,
         )
     except FileNotFoundError:
@@ -206,10 +239,10 @@ def search_study_materials(query: str) -> str:
     })
 
 
-def query_course_graph(course: str, info: str) -> str:
+def query_course_graph(course: str, info: str = "prerequisites") -> str:
     """Query Neo4j for a course's prerequisites, topics, learning resources, or related courses.
 
-    info must be one of: prerequisites, topics, resources, related.
+    info must be one of: prerequisites, topics, resources, related. Defaults to prerequisites.
     """
     match = next(
         (name for name in COURSES if name.lower() == (course or "").strip().lower()),
@@ -307,13 +340,24 @@ def _parse_output(raw):
     return raw
 
 
-def build_agent(llm):
-    """Compile the LangGraph workflow around the supplied chat model."""
+def build_agent(llm, personal=True, scenario_base=None):
+    """Compile the LangGraph workflow around the supplied chat model.
+
+    With personal=False the prediction tools are not available, so the LLM
+    cannot invent activity numbers for a student without a saved profile.
+    With scenario_base (the student's current four numbers), any predict
+    call during a what-if question is converted into a scenario comparison,
+    because the small model reliably calls predict with the alternative
+    numbers instead of using compare_study_scenarios.
+    """
     from langchain_core.tools import StructuredTool
 
+    allowed = set(TOOL_FUNCTIONS)
+    if not personal:
+        allowed -= PERSONAL_TOOLS
     tools = [
         StructuredTool.from_function(function)
-        for function in TOOL_FUNCTIONS.values()
+        for name, function in TOOL_FUNCTIONS.items() if name in allowed
     ]
     tool_llm = llm.bind_tools(tools)
 
@@ -322,6 +366,9 @@ def build_agent(llm):
         response = coerce_tool_calls(
             tool_llm.invoke([SystemMessage(content=SYSTEM_PROMPT), *state["messages"]])
         )
+        calls = [c for c in (getattr(response, "tool_calls", None) or []) if c["name"] in allowed]
+        if calls and calls != list(getattr(response, "tool_calls", None) or []):
+            response = AIMessage(content="", tool_calls=calls)
         action = "final_answer"
         tool_input = None
         if getattr(response, "tool_calls", None):
@@ -355,13 +402,33 @@ def build_agent(llm):
             name = call["name"]
             args = call.get("args") or {}
             function = globals().get(name)
+            # A what-if question: turn a plain predict call (which the small
+            # model prefers) into a full scenario comparison, with the current
+            # numbers supplied from the student context.
+            if scenario_base and name == "predict_academic_performance":
+                alternative = dict(scenario_base)
+                for key in scenario_base:
+                    if key in args:
+                        alternative[key] = args[key]
+                compare_args = {
+                    **scenario_base,
+                    **{f"alternative_{k}": v for k, v in alternative.items()},
+                }
+                name = "compare_study_scenarios"
+                function = compare_study_scenarios
+                args = compare_args
             if function is None:
                 raw = json.dumps({"error": f"Unknown tool: {name}"})
             else:
                 try:
-                    raw = function(**args)
-                except TypeError:
-                    raw = json.dumps({"error": f"Invalid input for {name}."})
+                    import inspect
+                    # Drop any args the function does not accept (e.g. student_id sent by LLM)
+                    sig = inspect.signature(function)
+                    valid_params = set(sig.parameters.keys())
+                    filtered_args = {k: v for k, v in args.items() if k in valid_params}
+                    raw = function(**filtered_args)
+                except TypeError as exc:
+                    raw = json.dumps({"error": f"Invalid input for {name}: {exc}"})
                 except Exception:
                     raw = json.dumps({"error": f"The {name} tool failed."})
             if not isinstance(raw, str):
@@ -431,6 +498,33 @@ def build_agent(llm):
     return graph.compile()
 
 
+_PERSONAL_QUESTION_PATTERNS = re.compile(
+    r"\b(predict|forecast|estimate|my (performance|score|grade|result|risk|progress|average)|"
+    r"how (am|am i|will i|do i)|why is my|how can i improve|improve my|"
+    r"assessment history|my (academic|study) (performance|progress)|"
+    r"am i at risk|at risk|my risk)\b",
+    re.IGNORECASE,
+)
+
+
+def _is_personal_question(text):
+    """Return True when the question is clearly about the user's own performance."""
+    return bool(_PERSONAL_QUESTION_PATTERNS.search(text or ""))
+
+
+def _hypothetical_about_unknown_factor(text):
+    """True when a what-if question changes a factor the model does not use.
+
+    The model only knows the four activity numbers. A what-if about anything
+    else (study hours, attendance, sleep, motivation...) cannot be answered,
+    so we return an honest explanation instead of the unchanged score.
+    """
+    if not _HYPOTHETICAL_PATTERN.search(text or ""):
+        return False
+    lowered = (text or "").lower()
+    return not any(word in lowered for word in _KNOWN_FACTOR_WORDS)
+
+
 def _asks_for_student_data(text):
     lowered = (text or "").lower()
     clues = (
@@ -488,18 +582,78 @@ def run_agent(question, context=None, llm=None):
     question = (question or "").strip()
     if not question:
         raise ValueError("A question is required.")
-    content = question
-    if context:
-        content += (
-            "\n\nKnown student context. Use these values only as tool inputs. "
-            "They are not a prediction:\n"
-            + json.dumps(context)
-        )
     model = llm or get_llm()
-    graph = build_agent(model)
+
+    # If the question is personal and there is no saved profile, return the
+    # "needs profile" answer immediately — never let the LLM invent numbers.
+    # Personal tools (prediction) are only available with a saved profile.
+    personal = bool(context)
+    if _is_personal_question(question) and not context:
+        logs = [{
+            "iteration": 1,
+            "reasoning": "No student context available for a personal question.",
+            "action": "ask_user",
+            "tool_input": None,
+            "tool_output": None,
+        }]
+        return {
+            "answer": NEED_PROFILE_ANSWER,
+            "logs": logs,
+            "iteration_count": 1,
+            "predicted_score": None,
+            "sources": [],
+            "asked_for_input": True,
+        }
+
+    # A what-if about a factor the model does not use (study hours, attendance,
+    # ...) cannot change the score. Answer honestly instead of repeating the
+    # current score as if it answered the hypothetical.
+    scenario_base = None
+    if context and _HYPOTHETICAL_PATTERN.search(question):
+        scenario_base = {
+            "submitted_assignments": context.get("submitted_assignments"),
+            "missed_assignments": context.get("missed_assignments"),
+            "platform_activity": context.get("platform_activity"),
+            "previous_attempts": context.get("previous_attempts"),
+        }
+        if all(value is None for value in scenario_base.values()):
+            scenario_base = None
+    if context and _hypothetical_about_unknown_factor(question):
+        logs = [{
+            "iteration": 1,
+            "reasoning": "Hypothetical question about a factor outside the model inputs.",
+            "action": "final_answer",
+            "tool_input": None,
+            "tool_output": None,
+        }]
+        return {
+            "answer": UNKNOWN_FACTOR_ANSWER,
+            "logs": logs,
+            "iteration_count": 1,
+            "predicted_score": None,
+            "sources": [],
+            "asked_for_input": False,
+        }
+
+    graph = build_agent(model, personal=personal, scenario_base=scenario_base)
+
+    messages = [HumanMessage(content=question)]
+    if context:
+        context_msg = SystemMessage(content=(
+            "STUDENT CONTEXT — use these values as direct inputs to predict_academic_performance. "
+            "Do NOT ask the user for any of these numbers:\n"
+            + json.dumps(context)
+        ))
+        messages = [context_msg, HumanMessage(content=question)]
+        if _HYPOTHETICAL_PATTERN.search(question):
+            messages.append(SystemMessage(content=(
+                "This is a hypothetical question. You MUST call compare_study_scenarios with "
+                "the current four numbers from the STUDENT CONTEXT and the alternative four "
+                "numbers from the question. Do NOT call predict_academic_performance."
+            )))
     state = graph.invoke(
         {
-            "messages": [HumanMessage(content=content)],
+            "messages": messages,
             "iteration_count": 0,
             "logs": [],
         },

@@ -1,0 +1,3 @@
+PLAIN PREDICT score: 61.93
+answer: Based on the provided information, your predicted academic performance is 61.93 out of 100. This score is an estimate and not a guaranteed final mark. It's important to remember that academic performa
+tools used: ['predict_academic_performance']

@@ -13,6 +13,11 @@ __pycache__/
 *.pyc
 .pytest_cache/
 
+# Local account files (password hashes and login tokens)
+storage/users.json
+storage/sessions.json
+storage/*.tmp
+
 # Local Databases
 chroma_db/
 data/student_advisor.db*

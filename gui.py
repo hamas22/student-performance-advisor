@@ -115,14 +115,16 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 
 /* Robot Stage */
 .hero-stage{
-  margin-top: auto;
-  margin-bottom: clamp(10px, 3vh, 24px);
+  margin-top: 8px;
+  margin-bottom: 0;
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   z-index: 2;
+  flex: 0 1 auto;
+  min-height: 0;
   transition: transform 0.55s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.45s ease;
 }
 .welcome-view.hide .hero-stage{
@@ -133,6 +135,10 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   animation: floatRobot 4s ease-in-out infinite;
   transform-origin: center center;
   filter: drop-shadow(0 22px 34px rgba(76, 29, 149, 0.3));
+}
+.robot-hero-svg{
+  width: min(168px, 28vh);
+  height: auto;
 }
 @keyframes floatRobot{
   0%, 100%{ transform: translateY(0px) rotate(0deg); }
@@ -159,6 +165,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   margin-top: auto;
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 68vh;
   transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.5s ease;
 }
 .welcome-view.hide .welcome-wave-container{
@@ -167,7 +176,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 }
 .wave-shape{
   width: 100%;
-  height: clamp(65px, 10vw, 95px);
+  height: 52px;
+  flex: 0 0 52px;
   line-height: 0;
   overflow: hidden;
   margin-bottom: -1px;
@@ -181,8 +191,11 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .welcome-sheet-body{
   background: #ffffff;
   width: 100%;
-  padding: 6px 24px clamp(32px, 5.5vh, 48px);
+  padding: 2px 24px 20px;
   box-shadow: 0 20px 40px rgba(0, 0, 0, 0.05);
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
 .welcome-inner{
   max-width: 480px;
@@ -205,18 +218,18 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   box-shadow: 0 2px 10px rgba(91, 33, 182, 0.08);
 }
 .welcome-inner h2{
-  font-size: clamp(23px, 4.8vw, 30px);
+  font-size: clamp(22px, 4vw, 28px);
   font-weight: 850;
   color: var(--ink);
   letter-spacing: -0.035em;
-  margin: 14px 0 8px;
+  margin: 8px 0 6px;
   line-height: 1.25;
 }
 .welcome-inner p{
   color: var(--muted);
-  font-size: 14.5px;
-  line-height: 1.6;
-  margin: 0 auto 24px;
+  font-size: 14px;
+  line-height: 1.45;
+  margin: 0 auto 10px;
   max-width: 420px;
 }
 .start-btn{
@@ -229,7 +242,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   color: white;
   border: 0;
   border-radius: 9999px;
-  padding: 16px 32px;
+  padding: 12px 24px;
   font-size: 16px;
   font-weight: 750;
   letter-spacing: -0.01em;
@@ -250,6 +263,32 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .start-btn:hover svg{
   transform: translateX(3px);
 }
+.auth-box{text-align:left;margin-top:2px}
+.auth-tabs{display:flex;gap:8px;margin-bottom:12px}
+.auth-tab{
+  flex:1;
+  border:1.5px solid var(--line);
+  background:#fff;
+  color:var(--muted);
+  border-radius:999px;
+  padding:9px 12px;
+  font-weight:700;
+}
+.auth-tab.active{background:var(--primary-subtle);color:var(--primary);border-color:var(--primary-border)}
+.auth-box .field{margin-bottom:10px;text-align:left}
+.auth-box .field label{display:block;font-size:13px;font-weight:700;margin-bottom:5px;color:var(--ink)}
+.auth-box .field input{
+  width:100%;
+  border:1.5px solid var(--line);
+  border-radius:12px;
+  padding:11px 14px;
+  background:#fff;
+  color:var(--ink);
+}
+.auth-box .error{min-height:0;margin:0 0 8px}
+.auth-hello{margin:0 0 14px;color:var(--primary);font-weight:700}
+.welcome-logout{margin:0 auto 14px}
+#logout[hidden],#welcome-logout[hidden],#start-chat-btn[hidden],#auth-box[hidden],#auth-hello[hidden]{display:none!important}
 
 /* ---------------- CHAT VIEW ---------------- */
 .chat-view{
@@ -948,8 +987,22 @@ dialog p{
         <div class="welcome-inner">
           <div class="welcome-badge">✦ AI Academic Assistant</div>
           <h2>Welcome to SmartConvo!</h2>
-          <p>Your personal assistant for smarter academic guidance, performance predictions, and study advice.</p>
-          <button type="button" class="start-btn" id="start-chat-btn">
+          <p class="welcome-copy">Your personal assistant for smarter academic guidance, performance predictions, and study advice.</p>
+          <p id="auth-hello" hidden></p>
+          <button type="button" class="linkbtn welcome-logout" id="welcome-logout" hidden>Log out</button>
+          <div id="auth-box" class="auth-box">
+            <div class="auth-tabs">
+              <button type="button" class="auth-tab active" id="tab-login">Log in</button>
+              <button type="button" class="auth-tab" id="tab-signup">Sign up</button>
+            </div>
+            <form id="auth-form">
+              <div class="field"><label for="auth-email">Email</label><input id="auth-email" name="email" type="email" required autocomplete="username" placeholder="student@gmail.com"></div>
+              <div class="field"><label for="auth-password">Password</label><input id="auth-password" name="password" type="password" required minlength="8" maxlength="128" autocomplete="current-password" placeholder="At least 8 characters"></div>
+              <p id="auth-error" class="error" role="alert"></p>
+              <button class="start-btn" id="auth-submit" type="submit">Log in</button>
+            </form>
+          </div>
+          <button type="button" class="start-btn" id="start-chat-btn" hidden>
             <span>Get Started</span>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
           </button>
@@ -969,7 +1022,7 @@ dialog p{
         </div>
         <div class="header-actions">
           <span id="profile" class="profile" hidden></span>
-          <button class="secondary" id="load">Load Existing Student</button>
+          <button class="secondary" id="logout" type="button" hidden>Log out</button>
           <button class="linkbtn" id="clear">Clear chat</button>
         </div>
       </div>
@@ -993,11 +1046,9 @@ dialog p{
 </div>
 
 <!-- DIALOG FOR LOADING STUDENT (100% Original IDs) -->
-<dialog id="load-dialog"><form id="load-form"><h2>Load existing student</h2><p>Use a saved SPA profile ID or a historical OULAD student ID for this local demonstration.</p><div class="field"><label for="student-id">Student ID</label><input id="student-id" name="student_id" required placeholder="Enter your student ID" autocomplete="off"></div><div class="field hidden" id="enrollment-field"><label for="enrollment">Course enrollment</label><select id="enrollment"></select></div><p id="load-error" class="error" role="alert"></p><div class="form-actions"><button class="primary" type="submit">Load profile</button><button class="secondary" type="button" id="forget-profile" hidden>Unload profile</button><button class="secondary" type="button" id="close-dialog">Cancel</button></div></form></dialog>
-
 <script>
 const $=id=>document.getElementById(id), chat=$('conversation');
-let profile=null,busy=false,pending=null,formCard=null,options=[];
+let profile=null,busy=false,pending=null,formCard=null;
 function node(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
 function scroll(){chat.scrollTop=chat.scrollHeight;}
 
@@ -1016,6 +1067,65 @@ function showWelcomeView(){
 }
 $('start-chat-btn').onclick = openChat;
 $('brand-avatar').onclick = showWelcomeView;
+
+let authMode='login';
+function showAccount(user){
+  const loggedIn=!!user;
+  $('auth-box').hidden=loggedIn;
+  $('start-chat-btn').hidden=!loggedIn;
+  $('auth-hello').hidden=!loggedIn;
+  $('logout').hidden=!loggedIn;
+  $('welcome-logout').hidden=!loggedIn;
+  $('auth-hello').textContent=loggedIn?('Signed in as '+user.email):'';
+  if(!loggedIn) $('auth-password').value='';
+  if(loggedIn) refreshProfile();
+  else updateProfile(null);
+}
+function setAuthMode(mode){
+  authMode=mode;
+  $('tab-login').classList.toggle('active', mode==='login');
+  $('tab-signup').classList.toggle('active', mode==='signup');
+  $('auth-submit').textContent=mode==='login'?'Log in':'Create account';
+  $('auth-password').autocomplete=mode==='login'?'current-password':'new-password';
+  $('auth-error').textContent='';
+}
+$('tab-login').onclick=()=>setAuthMode('login');
+$('tab-signup').onclick=()=>setAuthMode('signup');
+$('auth-form').onsubmit=async event=>{
+  event.preventDefault();
+  $('auth-error').textContent='';
+  $('auth-submit').disabled=true;
+  const body={email:$('auth-email').value.trim(), password:$('auth-password').value};
+  try{
+    const response=await api(authMode==='login'?'/auth/login':'/auth/signup', body);
+    if(!response.ok){
+      $('auth-error').textContent=response.data.error||'Could not continue.';
+      return;
+    }
+    let user=response.data.user;
+    if(authMode==='signup'){
+      const login=await api('/auth/login', body);
+      if(!login.ok){
+        $('auth-error').textContent='Account created. Log in with the same email.';
+        setAuthMode('login');
+        return;
+      }
+      user=login.data.user;
+    }
+    showAccount(user);
+  }catch{
+    $('auth-error').textContent='The service is currently unavailable.';
+  }finally{
+    $('auth-submit').disabled=false;
+  }
+};
+async function signOut(){
+  try{await api('/auth/logout', {});}catch{}
+  showAccount(null);
+  showWelcomeView();
+}
+$('logout').onclick=signOut;
+$('welcome-logout').onclick=signOut;
 
 function welcome(){
   chat.replaceChildren();
@@ -1044,8 +1154,15 @@ function add(text,role='bot'){
 function updateProfile(p){
   profile=p;
   $('profile').hidden=!p;
-  $('profile').textContent=p?('Profile loaded · '+(p.course||p.module||'')):'';
-  $('load').textContent=p?'Switch student':'Load Existing Student';
+  $('profile').textContent=p?(p.course?('Your data · '+p.course):'Your academic data is saved'):'';
+}
+async function refreshProfile(){
+  try{
+    const r=await api('/student/session');
+    updateProfile(r.ok?r.data.profile_context:null);
+  }catch{
+    updateProfile(null);
+  }
 }
 async function api(path,body){
   const r=await fetch(path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -1057,7 +1174,6 @@ function lock(value){
   busy=value;
   $('send').disabled=value;
   $('clear').disabled=value;
-  $('load').disabled=value;
 }
 function pct(x){return typeof x==='number'? (100*x).toFixed(1)+'%':'Not available';}
 const labels={average_score:'Average assessment score',attendance_percentage:'Attendance',study_hours_per_week:'Weekly study hours',submitted_assignments:'Submitted assignments',missed_assignments:'Missed assignments',total_clicks:'Total platform clicks',active_days:'Active days',assessment_count:'Assessments submitted',code_module:'Module',code_presentation:'Presentation',cutoff_day:'Prediction day',vle_clicks:'Platform clicks',note:'Note'};
@@ -1120,6 +1236,7 @@ function showForm(cutoff){
   removeForm();
   formCard=node('form','formcard');
   formCard.noValidate=true;
+  formCard.setAttribute('autocomplete','off');
   formCard.append(node('h3','','Your academic profile'),node('p','',`Please enter your actual data as of day ${cutoff} of your course. Fields marked * are required. The regression model uses the activity fields to predict a score out of 100.`));
   const fields=node('div','fields');
   for(const [key,label,type,min,max,required,hint] of schema){
@@ -1146,10 +1263,10 @@ function showForm(cutoff){
     fields.append(f);
   }
   formCard.append(fields);
-  const actions=node('div','form-actions'),save=node('button','primary','Save My Data and Predict'),cancel=node('button','secondary','Cancel'),load=node('button','secondary','Load Existing Student');
+  const actions=node('div','form-actions'),save=node('button','primary','Save My Data and Predict'),cancel=node('button','secondary','Cancel');
   save.type='submit';
-  cancel.type=load.type='button';
-  actions.append(save,cancel,load);
+  cancel.type='button';
+  actions.append(save,cancel);
   const error=node('div','form-message');
   error.setAttribute('role','alert');
   formCard.append(actions,error);
@@ -1161,7 +1278,6 @@ function showForm(cutoff){
     add('No problem. You can keep asking general study questions.');
     $('question').focus();
   };
-  load.onclick=()=>openLoad();
   formCard.onsubmit=async e=>{
     e.preventDefault();
     if(busy)return;
@@ -1179,7 +1295,7 @@ function showForm(cutoff){
     }
     if(invalid)return;
     lock(true);
-    save.disabled=cancel.disabled=load.disabled=true;
+    save.disabled=cancel.disabled=true;
     error.textContent='';
     try{
       const r=await api('/student/profile',body);
@@ -1196,7 +1312,7 @@ function showForm(cutoff){
       }
       updateProfile(r.data.profile_context);
       removeForm();
-      add('Your profile has been saved. Keep this private ID to load your profile later:\n'+profile.student_id);
+      add('Your academic data is saved on this account. I will use it whenever you log in.');
       const q=pending||'Predict my academic performance';
       pending=null;
       lock(false);
@@ -1205,7 +1321,7 @@ function showForm(cutoff){
       error.textContent=e.message;
     }finally{
       lock(false);
-      save.disabled=cancel.disabled=load.disabled=false;
+      save.disabled=cancel.disabled=false;
     }
   };
 }
@@ -1224,7 +1340,7 @@ async function send(q,showUser=true){
   for(let i=0;i<3;i++)dots.append(node('i'));
   loading.append(dots);
   try{
-    const r=await api('/chat',{question:q,...(profile?{student_id:profile.student_id,module:profile.module||null,presentation:profile.presentation||null}:{})});
+    const r=await api('/chat',{question:q});
     loading.closest('.msg').remove();
     if(!r.ok){
       add(r.data.error||'The service is currently unavailable.');
@@ -1244,73 +1360,6 @@ async function send(q,showUser=true){
     scroll();
   }
 }
-function openLoad(){
-  $('forget-profile').hidden=!profile;
-  $('load-error').textContent='';
-  $('enrollment-field').classList.add('hidden');
-  options=[];
-  $('load-form').reset();
-  $('load-dialog').showModal();
-}
-$('forget-profile').onclick=async()=>{
-  try{
-    const r=await api('/student/session/clear',{});
-    if(r.ok){
-      updateProfile(null);
-      $('load-dialog').close();
-      add('Student profile unloaded.');
-    }
-  }catch{
-    $('load-error').textContent='Could not unload profile.';
-  }
-};
-$('load').onclick=openLoad;
-$('close-dialog').onclick=()=>$('load-dialog').close();
-$('student-id').oninput=()=>{
-  $('enrollment-field').classList.add('hidden');
-  options=[];
-};
-$('load-form').onsubmit=async e=>{
-  e.preventDefault();
-  const submit=e.target.querySelector('button[type=submit]');
-  submit.disabled=true;
-  $('load-error').textContent='';
-  try{
-    const chosen=options[Number($('enrollment').value)],body={student_id:$('student-id').value.trim()};
-    if(chosen){
-      body.module=chosen.code_module;
-      body.presentation=chosen.code_presentation;
-    }
-    const r=await api('/student/load',body);
-    if(r.status===409){
-      options=r.data.enrollments;
-      $('enrollment').replaceChildren();
-      options.forEach((x,i)=>{
-        const o=node('option','',x.code_module+' / '+x.code_presentation);
-        o.value=i;
-        $('enrollment').append(o);
-      });
-      $('enrollment-field').classList.remove('hidden');
-      $('load-error').textContent='Choose your course enrollment, then load again.';
-      return;
-    }
-    if(!r.ok){
-      $('load-error').textContent=r.data.error;
-      return;
-    }
-    updateProfile(r.data.profile_context);
-    $('load-dialog').close();
-    removeForm();
-    add('Your student profile is loaded.');
-    const q=pending;
-    pending=null;
-    if(q)await send(q,false);
-  }catch(e){
-    $('load-error').textContent=e.message;
-  }finally{
-    submit.disabled=false;
-  }
-};
 $('composer').onsubmit=e=>{
   e.preventDefault();
   send($('question').value);
@@ -1328,9 +1377,9 @@ $('clear').onclick=async()=>{
   welcome();
   $('question').focus();
 };
-$('profile').title='The loaded student is reused in this browser session.';
+$('profile').title='Saved on your account and used after you log in.';
 welcome();
-api('/student/session').then(r=>{if(r.ok)updateProfile(r.data.profile_context);}).catch(()=>{});
+api('/auth/me').then(r=>{if(r.ok&&r.data.user)showAccount(r.data.user);}).catch(()=>{});
 </script></body></html>'''
 
 

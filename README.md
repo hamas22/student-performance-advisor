@@ -180,7 +180,7 @@ These commands explicitly prepare and test RAG and Neo4j. The updated GUI also c
 ```bash
 ./.venv/bin/python rag.py ingest
 ./.venv/bin/python rag.py search "Python functions"
-./.venv/bin/python graph.py
+./.venv/bin/python neo4j_setup.py
 ```
 
 **Windows (PowerShell)**
@@ -188,8 +188,10 @@ These commands explicitly prepare and test RAG and Neo4j. The updated GUI also c
 ```powershell
 .\.venv\Scripts\python.exe rag.py ingest
 .\.venv\Scripts\python.exe rag.py search "Python functions"
-.\.venv\Scripts\python.exe graph.py
+.\.venv\Scripts\python.exe neo4j_setup.py
 ```
+
+`neo4j_setup.py` is the dedicated Neo4j setup script: it creates the constraints, nodes and relationships, then runs a verification query. `graph.py` can still be used directly and offers the same initialization when run as `python graph.py`.
 
 Expected results:
 
@@ -281,6 +283,8 @@ Open [http://127.0.0.1:5001/gui](http://127.0.0.1:5001/gui). No reinstall or ret
 
 ## Architecture
 
+A standalone diagram is available at [`docs/architecture.svg`](docs/architecture.svg) (opens in any browser; the version below is the same workflow).
+
 ```mermaid
 flowchart TD
     A[Student question] --> B[LLM node]
@@ -314,6 +318,7 @@ student-performance-advisor/
 ├── database.py             # Historical student analytics
 ├── rag.py                  # Document retrieval using ChromaDB
 ├── graph.py                # Neo4j graph operations
+├── neo4j_setup.py          # Neo4j setup script (constraints, nodes, relationships)
 ├── data/                   # Raw, processed and learning materials
 ├── models/                 # Saved models and evaluation metadata
 ├── tests/                  # API and student GUI/backend tests

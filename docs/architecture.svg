@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="620" viewBox="0 0 920 620" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#44546a"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="920" height="620" fill="#ffffff"/>
+  <text x="460" y="34" text-anchor="middle" font-size="20" font-weight="bold" fill="#1a1a2e">Student Performance Advisor — LangGraph Agent Architecture</text>
+
+  <!-- User -->
+  <rect x="30" y="270" width="150" height="70" rx="10" fill="#e8f0fe" stroke="#44546a" stroke-width="2"/>
+  <text x="105" y="300" text-anchor="middle" font-size="14" font-weight="bold" fill="#1a1a2e">Student</text>
+  <text x="105" y="320" text-anchor="middle" font-size="12" fill="#44546a">GUI / chat (Flask)</text>
+
+  <!-- Agent graph box -->
+  <rect x="230" y="120" width="440" height="380" rx="14" fill="#f6f8fa" stroke="#44546a" stroke-width="2" stroke-dasharray="6 4"/>
+  <text x="450" y="145" text-anchor="middle" font-size="14" font-weight="bold" fill="#44546a">LangGraph StateGraph</text>
+  <text x="450" y="163" text-anchor="middle" font-size="11" fill="#6b7b8c">State: messages, tool results, iteration_count, logs</text>
+
+  <!-- START -->
+  <ellipse cx="450" cy="200" rx="46" ry="20" fill="#d5e8d4" stroke="#44546a" stroke-width="2"/>
+  <text x="450" y="205" text-anchor="middle" font-size="12" font-weight="bold">START</text>
+
+  <!-- LLM node -->
+  <rect x="360" y="250" width="180" height="70" rx="10" fill="#fff2cc" stroke="#b8860b" stroke-width="2"/>
+  <text x="450" y="278" text-anchor="middle" font-size="14" font-weight="bold" fill="#7a5c00">agent_node (LLM)</text>
+  <text x="450" y="298" text-anchor="middle" font-size="11" fill="#7a5c00">Ollama qwen3.5:4b — selects tool,</text>
+  <text x="450" y="312" text-anchor="middle" font-size="11" fill="#7a5c00">asks user, or answers</text>
+
+  <!-- Tool node -->
+  <rect x="360" y="380" width="180" height="60" rx="10" fill="#dae8fc" stroke="#44546a" stroke-width="2"/>
+  <text x="450" y="405" text-anchor="middle" font-size="14" font-weight="bold" fill="#1a3c66">tool_node</text>
+  <text x="450" y="425" text-anchor="middle" font-size="11" fill="#1a3c66">executes tool calls, returns JSON</text>
+
+  <!-- Finalize node -->
+  <rect x="610" y="380" width="130" height="60" rx="10" fill="#f8cecc" stroke="#a33" stroke-width="2"/>
+  <text x="675" y="405" text-anchor="middle" font-size="13" font-weight="bold" fill="#7a1f1f">finalize_node</text>
+  <text x="675" y="423" text-anchor="middle" font-size="10" fill="#7a1f1f">limit: 5 iterations —</text>
+  <text x="675" y="436" text-anchor="middle" font-size="10" fill="#7a1f1f">found vs unresolved</text>
+
+  <!-- Edges inside graph -->
+  <line x1="450" y1="220" y2="250" x2="450" stroke="#44546a" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="450" y1="320" y2="380" x2="450" stroke="#44546a" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="462" y="355" font-size="10" fill="#44546a">tool_calls?</text>
+  <path d="M 540 285 L 770 285 L 770 410 L 740 410" fill="none" stroke="#a33" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="778" y="280" font-size="10" fill="#a33">no tool → END</text>
+  <path d="M 490 410 L 610 410" fill="none" stroke="#44546a" stroke-width="2" marker-end="url(#arrow)" stroke-dasharray="4 3"/>
+  <text x="530" y="402" font-size="10" fill="#44546a">iter &gt;= 5</text>
+  <path d="M 400 380 L 400 345 L 330 345 L 330 285 L 360 285" fill="none" stroke="#44546a" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="282" y="335" font-size="10" fill="#44546a">iter &lt; 5 → agent</text>
+
+  <!-- Edges: user <-> agent -->
+  <line x1="180" y1="290" x2="360" y2="290" stroke="#44546a" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="245" y="282" font-size="10" fill="#44546a">question</text>
+  <line x1="360" y1="315" x2="180" y2="315" stroke="#44546a" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="238" y="332" font-size="10" fill="#44546a">final answer</text>
+
+  <!-- Tools -->
+  <rect x="720" y="120" width="170" height="80" rx="10" fill="#d5e8d4" stroke="#2d7a2d" stroke-width="2"/>
+  <text x="805" y="145" text-anchor="middle" font-size="13" font-weight="bold" fill="#1e5c1e">predict_academic_</text>
+  <text x="805" y="161" text-anchor="middle" font-size="13" font-weight="bold" fill="#1e5c1e">performance</text>
+  <text x="805" y="180" text-anchor="middle" font-size="10" fill="#1e5c1e">Regression model (pkl)</text>
+  <text x="805" y="193" text-anchor="middle" font-size="10" fill="#1e5c1e">→ predicted_score 0–100</text>
+
+  <rect x="720" y="220" width="170" height="80" rx="10" fill="#d5e8d4" stroke="#2d7a2d" stroke-width="2"/>
+  <text x="805" y="245" text-anchor="middle" font-size="13" font-weight="bold" fill="#1e5c1e">search_study_</text>
+  <text x="805" y="261" text-anchor="middle" font-size="13" font-weight="bold" fill="#1e5c1e">materials</text>
+  <text x="805" y="280" text-anchor="middle" font-size="10" fill="#1e5c1e">ChromaDB embeddings</text>
+  <text x="805" y="293" text-anchor="middle" font-size="10" fill="#1e5c1e">→ passages + sources</text>
+
+  <rect x="720" y="320" width="170" height="80" rx="10" fill="#d5e8d4" stroke="#2d7a2d" stroke-width="2"/>
+  <text x="805" y="345" text-anchor="middle" font-size="13" font-weight="bold" fill="#1e5c1e">query_course_</text>
+  <text x="805" y="361" text-anchor="middle" font-size="13" font-weight="bold" fill="#1e5c1e">graph</text>
+  <text x="805" y="380" text-anchor="middle" font-size="10" fill="#1e5c1e">Neo4j AuraDB</text>
+  <text x="805" y="393" text-anchor="middle" font-size="10" fill="#1e5c1e">→ prerequisites, topics…</text>
+
+  <rect x="720" y="420" width="170" height="80" rx="10" fill="#e1d5e8" stroke="#6a4472" stroke-width="2"/>
+  <text x="805" y="445" text-anchor="middle" font-size="13" font-weight="bold" fill="#4a2d52">compare_study_</text>
+  <text x="805" y="461" text-anchor="middle" font-size="13" font-weight="bold" fill="#4a2d52">scenarios</text>
+  <text x="805" y="480" text-anchor="middle" font-size="10" fill="#4a2d52">what-if: current vs</text>
+  <text x="805" y="493" text-anchor="middle" font-size="10" fill="#4a2d52">hypothetical score</text>
+
+  <!-- Edge: tool node to tools -->
+  <line x1="540" y1="300" x2="720" y2="200" stroke="#44546a" stroke-width="1.5" stroke-dasharray="3 3" marker-end="url(#arrow)"/>
+  <line x1="540" y1="350" x2="720" y2="255" stroke="#44546a" stroke-width="1.5" stroke-dasharray="3 3" marker-end="url(#arrow)"/>
+  <line x1="540" y1="410" x2="720" y2="355" stroke="#44546a" stroke-width="1.5" stroke-dasharray="3 3" marker-end="url(#arrow)"/>
+  <line x1="540" y1="440" x2="720" y2="455" stroke="#44546a" stroke-width="1.5" stroke-dasharray="3 3" marker-end="url(#arrow)"/>
+
+  <!-- Logs -->
+  <rect x="230" y="520" width="440" height="70" rx="10" fill="#fffbe6" stroke="#b8860b" stroke-width="1.5"/>
+  <text x="450" y="545" text-anchor="middle" font-size="12" font-weight="bold" fill="#7a5c00">Iteration logs (JSON)</text>
+  <text x="450" y="565" text-anchor="middle" font-size="10" fill="#7a5c00">iteration number, reasoning, selected action, tool input, tool output → logs/</text>
+
+  <line x1="675" y1="440" x2="675" y2="520" stroke="#b8860b" stroke-width="1.5" stroke-dasharray="3 3" marker-end="url(#arrow)"/>
+  <text x="683" y="490" font-size="10" fill="#7a5c00">final answer + logs</text>
+</svg>
