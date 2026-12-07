@@ -417,6 +417,18 @@ def build_agent(llm, personal=True, scenario_base=None):
                 name = "compare_study_scenarios"
                 function = compare_study_scenarios
                 args = compare_args
+            # compare_study_scenarios called directly but missing alternative_*
+            # fields: fill them from scenario_base so the LLM only needs to
+            # mention the numbers it wants to change.
+            if scenario_base and name == "compare_study_scenarios":
+                for key, value in scenario_base.items():
+                    # fill missing current numbers
+                    if key not in args:
+                        args[key] = value
+                    # fill missing alternative numbers (keep what LLM provided)
+                    alt_key = f"alternative_{key}"
+                    if alt_key not in args:
+                        args[alt_key] = args.get(key, value)
             if function is None:
                 raw = json.dumps({"error": f"Unknown tool: {name}"})
             else:

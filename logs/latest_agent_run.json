@@ -5,7 +5,7 @@
     "missed_assignments": 0,
     "platform_activity": 5,
     "previous_attempts": 7,
-    "course": "IS"
+    "course": "Machine Learning"
   },
   "answer": "Based on the provided information, your predicted academic performance is 69.29 out of 100. This score is an estimate and not a guaranteed final mark.",
   "logs": [
@@ -17,10 +17,10 @@
         {
           "tool": "predict_academic_performance",
           "input": {
-            "submitted_assignments": 8,
-            "missed_assignments": 0,
             "platform_activity": 5,
-            "previous_attempts": 7
+            "previous_attempts": 7,
+            "submitted_assignments": 8,
+            "missed_assignments": 0
           }
         }
       ],
@@ -28,10 +28,10 @@
         {
           "tool": "predict_academic_performance",
           "input": {
-            "submitted_assignments": 8,
-            "missed_assignments": 0,
             "platform_activity": 5,
-            "previous_attempts": 7
+            "previous_attempts": 7,
+            "submitted_assignments": 8,
+            "missed_assignments": 0
           },
           "output": {
             "predicted_score": 69.29,
